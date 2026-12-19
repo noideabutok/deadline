@@ -53,6 +53,12 @@ select{text-overflow:ellipsis}
 .dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:14px}
 .dos>div{background:var(--cream);border-radius:3px;padding:16px 18px;display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0}
 .dos .fecha{font-size:clamp(25px,2.7vw,31px)}.dos .sub{font-size:15px}
+.comp{margin-top:20px;border:2px solid var(--line);border-radius:3px;padding:16px 18px}
+.comp.dif{border-color:#a32020}
+.comp dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:8px 0 12px}
+.comp dt{color:var(--muted)}.comp dd{font-weight:600}
+.comp p{font-weight:600}.comp.dif p{color:#7a1515}
+@media(max-width:480px){.comp dl{grid-template-columns:1fr;gap:0}.comp dd{margin-bottom:8px}}
 .caja{margin-top:18px;padding:14px 16px;background:var(--cream);border-radius:3px}
 .caja b{display:block;font-weight:600}
 #res section{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
@@ -100,6 +106,7 @@ footer strong{color:var(--ink);font-weight:600}
 <fieldset id="svcF"><legend data-t="svcq"></legend><div class="seg" id="svc"></div></fieldset>
 <fieldset id="filF"><legend data-t="filq"></legend><div class="seg" id="fil"></div></fieldset>
 <fieldset id="stF"><legend data-t="stq"></legend><div class="seg" id="st"></div></fieldset>
+<div id="impF"><label for="imp" data-t="impq"></label><input id="imp" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="impH"><p class="hint" id="impH" style="margin:8px 0 0" data-t="imph"></p></div>
 <label class="chk" id="cutF"><input type="checkbox" id="cut"><span data-t="cutq"></span></label>
 <label class="chk" id="gobF"><input type="checkbox" id="gob"><span id="gobT"></span></label>
 <details><summary data-t="cierres"></summary><p class="hint" data-t="cierresh"></p><div class="add"><input type="date" id="ci" min="2000-01-01" max="2099-12-31"><button type="button" class="btn alt" id="ciA" data-t="anadir"></button></div><ul id="ciL" class="chips"></ul></details>
@@ -246,9 +253,9 @@ const EV = {
   orden: ['Fecha de la orden final de remoción', 'Date of the final removal order'], reg: ['Fecha de registro de la sentencia', 'Date judgment was entered'], emp: ['Fecha del emplazamiento', 'Date of service of summons'],
   arch: ['Archivo en autos de la notificación', 'Date notice was filed in the record'], not: ['Fecha de la notificación', 'Date of service'], any: ['Fecha que inicia el conteo', 'Date that starts the count'] };
 const TRAMITES = {
-  'uscis-rfe': { G: 0, r: 'uscis', n: 12, u: 'weeks', e: 'aviso', w: ['No use esta opción para un RFE de I-539, I-601A o N-400: esos tienen 30 días. Tampoco para asilo ni refugio.', 'Do not use this for an RFE on Form I-539, I-601A or N-400: those have 30 days. Not for asylum or refugee cases either.'], t: ['Respuesta a un RFE, la mayoría de los formularios (máximo 12 semanas)', 'Response to an RFE, most forms (12-week maximum)'], c: '8 C.F.R. §§ 103.2(b)(8)(iv), 103.8(b)', o: ['La fecha impresa en el RFE controla. Use este cálculo para verificarla y no le sume días a una fecha ya impresa.', 'The date printed on the RFE controls. Use this to check it, and do not add days to a printed date.'] },
-  'uscis-rfe-30': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un RFE de I-539, I-601A o N-400 (30 días)', 'Response to an RFE on Form I-539, I-601A or N-400 (30 days)'], c: '1 USCIS Policy Manual pt. E, ch. 6, § F.3; 8 C.F.R. §§ 103.8(b), 335.7', o: ['La fecha impresa en el RFE controla. No le sume días a una fecha ya impresa.', 'The date printed on the RFE controls. Do not add days to a printed date.'] },
-  'uscis-noid': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un NOID (máximo 30 días)', 'Response to a NOID (30-day maximum)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b)', o: ['La fecha impresa en el NOID controla. No le sume días a una fecha ya impresa.', 'The date printed on the NOID controls. Do not add days to a printed date.'] },
+  'uscis-rfe': { G: 0, r: 'uscis', n: 12, u: 'weeks', e: 'aviso', w: ['No use esta opción para un RFE de I-539, I-601A o N-400: esos tienen 30 días. Tampoco para asilo ni refugio.', 'Do not use this for an RFE on Form I-539, I-601A or N-400: those have 30 days. Not for asylum or refugee cases either.'], t: ['Respuesta a un RFE, la mayoría de los formularios (máximo 12 semanas)', 'Response to an RFE, most forms (12-week maximum)'], c: '8 C.F.R. §§ 103.2(b)(8)(iv), 103.8(b)', o: ['Si la fecha impresa es más temprana, use esa. No le sume días a una fecha ya impresa.', 'If the printed date is earlier, use it. Do not add days to a printed date.'] },
+  'uscis-rfe-30': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un RFE de I-539, I-601A o N-400 (30 días)', 'Response to an RFE on Form I-539, I-601A or N-400 (30 days)'], c: '1 USCIS Policy Manual pt. E, ch. 6, § F.3; 8 C.F.R. §§ 103.8(b), 335.7', o: ['Si la fecha impresa es más temprana, use esa. No le sume días a una fecha ya impresa.', 'If the printed date is earlier, use it. Do not add days to a printed date.'] },
+  'uscis-noid': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un NOID (máximo 30 días)', 'Response to a NOID (30-day maximum)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b)', o: ['Si la fecha impresa es más temprana, use esa. No le sume días a una fecha ya impresa.', 'If the printed date is earlier, use it. Do not add days to a printed date.'] },
   'uscis-i290b-appeal': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Apelación I-290B (30 días)', 'Form I-290B appeal (30 days)'], c: '8 C.F.R. §§ 1.2, 103.3(a)(2)(i), 103.8(b)', w: ['Si USCIS revocó una petición de inmigrante ya aprobada, el plazo es de 15 días. Escoja esa opción.', 'If USCIS revoked an approved immigrant petition, the period is 15 days. Choose that option.'], o: ['La apelación de un I-130 va a la BIA con el formulario EOIR-29, no con el I-290B.', 'An I-130 appeal goes to the BIA on Form EOIR-29, not Form I-290B.'] },
   'uscis-i290b-revocation': { G: 0, r: 'uscis', n: 15, u: 'days', e: 'dec', t: ['Apelación de la revocación de una petición de inmigrante (15 días)', 'Appeal of the revocation of an immigrant petition (15 days)'], c: '8 C.F.R. §§ 1.2, 103.8(b), 205.2(d)' },
   'uscis-i290b-motion': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Moción I-290B para reabrir o reconsiderar (30 días)', 'Form I-290B motion to reopen or reconsider (30 days)'], c: '8 C.F.R. §§ 1.2, 103.5(a)(1)(i), 103.8(b)' },
@@ -286,6 +293,9 @@ const T = {
   f4: ['Reglas revisadas el 18 de diciembre de 2026.', 'Rules reviewed December 18, 2026.'],
   vacio: ['Escoja el trámite y la fecha. El plazo saldrá aquí.', 'Choose the filing and the date. The deadline will appear here.'],
   norecibo: ['No use la fecha en que lo recibió: daría un plazo más tarde que el real.', 'Do not use the date you received it: that would give a deadline later than the real one.'],
+  impq: ['¿El aviso trae otra fecha límite? Escríbala (opcional)', 'Does the notice show a different deadline? Enter it (optional)'], imph: ['Es la fecha en que USCIS dice que debe recibir la respuesta. Sirve para ver la diferencia con la regla.', 'This is the date USCIS says it must receive the response. It shows the difference from the rule.'],
+  maximo: ['Máximo según la regla', 'Maximum under the rule'], compara: ['Comparación con la fecha impresa', 'Comparison with the printed date'], regla: ['Según la regla', 'Under the rule'], impresa: ['Impresa en el aviso', 'Printed on the notice'], difer: ['Diferencia', 'Difference'],
+  impmala: ['La fecha impresa es anterior al aviso. Revísela.', 'The printed date is before the notice. Check it.'],
   faltaf: ['Indique si va a presentar en papel o en línea. La respuesta puede cambiar la fecha.', 'Select paper or online filing. The answer can change the date.'],
   max: ['Último día según el manual', 'Last day under the manual'],
   falta: ['Indique cómo se notificó. La respuesta puede cambiar la fecha.', 'Select how it was served. The answer can change the date.'],
@@ -344,7 +354,7 @@ function forma() {
   if (r === 'business') $('u').value = 'days';
   keep($('u'), Object.keys(UN).filter(u => r !== 'business' || u === 'days').map(u => `<option value="${u}">${L(UN[u])[1]}</option>`).join(''));
   $('feL').textContent = L(EV[p ? p.e : 'any']);
-  $('svcF').hidden = !svc; $('filF').hidden = r !== 'uscis' || dir !== 'after' || !['days', 'weeks'].includes(p ? p.u : $('u').value); $('stF').hidden = !['frcp', 'frap'].includes(r) || dir !== 'after' || $('tr').value === 'pfr-circuit'; $('rollF').hidden = r !== 'calendar'; $('feH').hidden = r !== 'uscis' || dir !== 'after'; $('cutF').hidden = $('filF').hidden; $('gobF').hidden = !(p && p.g);
+  $('svcF').hidden = !svc; $('filF').hidden = r !== 'uscis' || dir !== 'after' || !['days', 'weeks'].includes(p ? p.u : $('u').value); $('stF').hidden = !['frcp', 'frap'].includes(r) || dir !== 'after' || $('tr').value === 'pfr-circuit'; $('rollF').hidden = r !== 'calendar'; $('feH').hidden = r !== 'uscis' || dir !== 'after'; $('cutF').hidden = $('filF').hidden; $('impF').hidden = !(p && p.e === 'aviso'); $('gobF').hidden = !(p && p.g);
   if (svc && !SV[r].includes(val.svc)) val.svc = null;
   if (p && p.g) $('gobT').textContent = (p.r === 'pr' ? ['El gobierno de Puerto Rico, un municipio o sus funcionarios son parte. No marque esto por una corporación pública', 'The Puerto Rico government, a municipality or their officers are a party. Do not check this for a public corporation'] : ['Estados Unidos, una agencia federal o ciertos funcionarios federales son parte', 'The United States, a federal agency or certain federal officers are a party'])[l === 'es' ? 0 : 1] + ` (${U(p.g, p.u)})`;
   ['dir', 'roll', 'fil', 'st'].forEach(k => seg(k)); seg('svc', SV[r]);
@@ -365,7 +375,7 @@ const PASO = {
   prshort: s => [`${U(s.n, 'days')}, sin contar sábados, domingos ni feriados porque el término es menor de 7 días: ${F(s.d)}.`, `${U(s.n, 'days')}, skipping Saturdays, Sundays and holidays because the period is under 7 days: ${F(s.d)}.`]
 };
 const AV = {
-  uscisrec: () => ['USCIS tiene que recibirlo en esta fecha. No basta con haberlo enviado.', 'USCIS must receive it by this date. Mailing it is not enough.'],
+  uscisrec: () => ['Cuenta la fecha en que USCIS lo recibe. No basta con haberlo enviado.', 'What counts is when USCIS receives it. Mailing it is not enough.'],
   uscisroll: () => ['La fecha se movió porque el plazo terminaba en un día no laborable. Use la fecha prudente y no dependa de esa extensión.', 'The date moved because the period ended on a non-business day. Use the safer date and do not rely on that extension.'],
   uscisnoroll: () => ['La fecha cae en un día no laborable y no se extiende con los datos que escogió. Use la fecha prudente.', 'The date falls on a non-business day and is not extended under your selections. Use the safer date.'],
   uscisold: () => ['Para presentaciones anteriores al 23 de octubre de 2026, revise la regla que estaba vigente sobre fines de semana y feriados.', 'For filings before October 23, 2026, check the weekend and holiday rule then in effect.'],
@@ -411,19 +421,31 @@ function calcula() {
     aut += '; Amica Ctr. for Immigrant Rts. v. EOIR, No. 1:26-cv-00696 (D.D.C. Dec. 16, 2026) (Dkt. 69)';
   }
   if (p && p.o) av.unshift(L(p.o));
-  const ext = x.alt !== null ? [[t('ext'), F(x.alt)]] : [], h = hoy(), q = fecha - h;
+  const ext = x.alt !== null ? [[t('ext'), F(x.alt)]] : [], h = hoy(), avisoF = !$('impF').hidden, imp = avisoF ? M.parse($('imp').value) : null, impOk = imp !== null && imp > start, meta = impOk ? Math.min(imp, fecha) : fecha, q = meta - h;
   const bia = id === 'eoir-bia-appeal', rev = r === 'eoir' ? REV.eoir : REV.general, lim2 = bia ? 14 : 60;
   const viejo = r !== 'calendar' && r !== 'business' && h - rev > lim2 ? L([`Esta regla se revisó por última vez el ${F(rev)}. No use esta fecha sin confirmar la regla vigente.`, `This rule was last reviewed on ${F(rev)}. Do not use this date without confirming the current rule.`]) : '';
   const cerca = q === 0 ? ['Vence hoy.', 'Due today.'] : q < 0 ? [`Venció hace ${U(-q, 'days')}.`, `Passed ${U(-q, 'days')} ago.`] : [`Faltan ${U(q, 'days')}.`.replace('Faltan 1 ', 'Falta 1 '), `${U(q, 'days')} left.`];
-  const lim = r === 'uscis' || r === 'eoir' ? t('recibo') : t('limite'), pasos = x.steps.map(s => L(PASO[s.k](s)));
-  const alto = [...(p && p.w ? [L(p.w)] : []), ...(p && p.g && p.r === 'pr' && $('gob').checked ? [L(['Si la entidad es una corporación pública, son 30 días, no 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.', 'If the entity is a public corporation, it is 30 days, not 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.'])] : [])];
+  const lim = avisoF ? t('maximo') : r === 'uscis' || r === 'eoir' ? t('recibo') : t('limite'), pasos = x.steps.map(s => L(PASO[s.k](s)));
+  let comp = '', compT = [];
+  if (avisoF && imp !== null && !impOk) comp = `<div class="comp dif"><p>${t('impmala')}</p></div>`;
+  if (impOk) {
+    const dif = imp - x.deadline, antes = imp < fecha, despues = dif > 0;
+    const dt = dif === 0 ? L(['Ninguna', 'None']) : dif < 0 ? L([`${U(-dif, 'days')} menos que la regla`, `${U(-dif, 'days')} less than the rule`]) : L([`${U(dif, 'days')} más que la regla`, `${U(dif, 'days')} more than the rule`]);
+    const fin = antes ? L([`Su aviso da menos tiempo. USCIS puede hacerlo: las reglas fijan un máximo. Responda a más tardar el ${F(imp)}.`, `Your notice gives less time. USCIS may do that: the rules set a maximum. Respond by ${F(imp)}.`])
+      : despues ? L([`Su aviso da más tiempo que el máximo. No dependa de la fecha impresa. Responda a más tardar el ${F(fecha)} y guarde copia del aviso y del sobre.`, `Your notice gives more time than the maximum. Do not rely on the printed date. Respond by ${F(fecha)} and keep a copy of the notice and envelope.`])
+      : fecha < x.deadline ? L([`La fecha impresa está dentro del máximo. Lo más seguro es responder a más tardar el ${F(fecha)}.`, `The printed date is within the maximum. The safer course is to respond by ${F(fecha)}.`])
+      : L(['La fecha impresa coincide con la regla.', 'The printed date matches the rule.']);
+    comp = `<div class="comp${antes || despues ? ' dif' : ''}"><h2>${t('compara')}</h2><dl><dt>${t('regla')}</dt><dd>${F(x.deadline)}</dd><dt>${t('impresa')}</dt><dd>${F(imp)}</dd><dt>${t('difer')}</dt><dd>${dt}</dd></dl><p>${fin}</p></div>`;
+    compT = [`${t('compara')}:`, `${t('impresa')}: ${F(imp)}`, `${t('difer')}: ${dt}`, fin, ''];
+  }
+  const alto = [...(avisoF && !impOk ? [L(['Esta fecha es el máximo. Su aviso puede dar menos tiempo: compárela con la fecha impresa.', 'This date is the maximum. Your notice may give less time: compare it with the printed date.'])] : []), ...(p && p.w ? [L(p.w)] : []), ...(p && p.g && p.r === 'pr' && $('gob').checked ? [L(['Si la entidad es una corporación pública, son 30 días, no 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.', 'If the entity is a public corporation, it is 30 days, not 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.'])] : [])];
   const bloque = (a, d) => `<div><p class="lab">${a}</p><p class="fecha">${F(d)}</p><p class="sub" lang="${l === 'es' ? 'en' : 'es'}">${F(d, l === 'es' ? 'en' : 'es')}</p></div>`;
-  R.innerHTML = (viejo ? `<p class="viejo">${viejo}</p>` : '') + alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + (x.safe !== null ? `<p class="lab" style="margin-bottom:10px">${lim}</p><div class="dos">${bloque(t('prud'), x.safe)}${bloque(t('max'), x.deadline)}</div>` : bloque(lim, fecha)) + `<p class="falta${q < 0 ? ' mal' : ''}">${L(cerca)}${x.safe !== null ? ' ' + L(['Se cuenta hasta la fecha prudente.', 'Counted to the safer date.']) : ''}</p>` +
+  R.innerHTML = (viejo ? `<p class="viejo">${viejo}</p>` : '') + alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + (x.safe !== null ? `<p class="lab" style="margin-bottom:10px">${lim}</p><div class="dos">${bloque(t('prud'), x.safe)}${bloque(t('max'), x.deadline)}</div>` : bloque(lim, fecha)) + `<p class="falta${q < 0 ? ' mal' : ''}">${L(cerca)}${impOk && meta !== x.deadline ? ' ' + L([`Se cuenta hasta el ${F(meta)}.`, `Counted to ${F(meta)}.`]) : x.safe !== null ? ' ' + L(['Se cuenta hasta la fecha prudente.', 'Counted to the safer date.']) : ''}</p>` + comp + `` +
     [...prud, ...ext].map(([a, b]) => `<p class="caja"><b>${a}</b>${b}</p>`).join('') +
     (av.length ? `<section><h2>${t('ojo')}</h2><ul>${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>` : '') +
     `<section><h2>${t('como')}</h2><ol>${pasos.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` +
     (aut ? `<section><h2>${t('base')}</h2><p>${esc(aut)}</p></section>` : '') + `<div class="acts"><button type="button" class="btn" id="cp">${t('copiar')}</button></div>`;
-  copia = [...(viejo ? [viejo, ''] : []), p ? L(p.t) : L(REG[r]), ...(x.safe !== null ? [[`${lim}. ${t('prud')}`, x.safe], [t('max'), x.deadline]] : [[lim, fecha]]).map(([a, d]) => `${a}: ${F(d, 'es')} / ${F(d, 'en')}`), ...[...prud, ...ext].map(([a, b]) => `${a}: ${b}`), '', `${t('como')}:`, ...pasos.map((a, i) => `${i + 1}. ${a}`), ...(aut ? ['', `${t('base')}: ${aut}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
+  copia = [...(viejo ? [viejo, ''] : []), p ? L(p.t) : L(REG[r]), ...(x.safe !== null ? [[`${lim}. ${t('prud')}`, x.safe], [t('max'), x.deadline]] : [[lim, fecha]]).map(([a, d]) => `${a}: ${F(d, 'es')} / ${F(d, 'en')}`), ...[...prud, ...ext].map(([a, b]) => `${a}: ${b}`), '', ...compT, `${t('como')}:`, ...pasos.map((a, i) => `${i + 1}. ${a}`), ...(aut ? ['', `${t('base')}: ${aut}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
 }
 $('res').addEventListener('click', async e => {
   if (e.target.id !== 'cp') return;
@@ -438,9 +460,9 @@ $('ferY').innerHTML = [2026, 2027, 2028].map(y => `<option>${y}</option>`).join(
 ['ferC', 'ferY'].forEach(k => $(k).addEventListener('change', lista));
 $('f').addEventListener('change', e => {
   const k = e.target.name; if (k) { val[k] = e.target.value; if (k === 'dir') { forma(); document.querySelector(`input[name=dir][value=${val.dir}]`).focus(); } else calcula(); return; }
-  if (['tr', 'regla'].includes(e.target.id)) { val.svc = val.fil = null; $('gob').checked = $('cut').checked = false; forma(); } else if (e.target.id === 'u') forma(); else calcula();
+  if (['tr', 'regla'].includes(e.target.id)) { val.svc = val.fil = null; $('gob').checked = $('cut').checked = false; $('imp').value = ''; forma(); } else if (e.target.id === 'u') forma(); else calcula();
 });
-$('f').addEventListener('input', e => { if (['fe', 'n'].includes(e.target.id)) calcula(); });
+$('f').addEventListener('input', e => { if (['fe', 'n', 'imp'].includes(e.target.id)) calcula(); });
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => { l = b.dataset.l; try { localStorage.setItem('lang', l); } catch {} pinta(); }));
 let s; try { s = localStorage.getItem('lang'); } catch {}
 l = ['es', 'en'].includes(s) ? s : (navigator.language || 'es').startsWith('en') ? 'en' : 'es';
