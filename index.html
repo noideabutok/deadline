@@ -184,6 +184,7 @@ const Motor = (() => {
   const addMonths = (d, n) => { let [y, m, q] = ymd(d); m += n - 1; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12 + 1; return mk(y, m, Math.min(q, dim(y, m))); };
   const DIC24 = mk(2026, 12, 24);
   const previo = d => { while (off('uscis', d) || d === DIC24) d--; return d; };
+  const siguiente = d => { while (off('uscis', d)) d++; return d; };
   const add = (d, n, u) => u === 'days' ? d + n : u === 'weeks' ? d + 7 * n : addMonths(d, u === 'years' ? 12 * n : n);
 
   function compute({ rule, start, n, unit, direction = 'after', service = 'none', noService = false, filing = 'paper', state = null, roll = 'none', cutoff = false, cierres = [] }) {
@@ -252,7 +253,7 @@ const Motor = (() => {
   }
   const feriados = (rule, y) => ({ legales: [...(CAL[rule] || federal)(y)].filter(([d]) => ymd(d)[0] === y).sort((a, b) => a[0] - b[0]),
     avisos: (rule === 'pr' ? [...CIERRES].filter(d => ymd(d)[0] === y).map(d => [d, null]) : rule === 'illinois' ? [...ilWatch(y)] : []).sort((a, b) => a[0] - b[0]), proyectado: rule === 'illinois' && !IL[y] });
-  return { compute, feriados, previo, add, parse, iso, wd, ymd, mk, N };
+  return { compute, feriados, previo, siguiente, add, parse, iso, wd, ymd, mk, N };
 })();
 const GRUPOS = [
   ['USCIS', 'USCIS'], ['Corte de Inmigración y BIA', 'Immigration Court and BIA'], ['Tribunales federales', 'Federal courts'],
@@ -264,13 +265,13 @@ const EV = {
   orden: ['Fecha de la orden final de remoción', 'Date of the final removal order'], reg: ['Fecha de registro de la sentencia', 'Date judgment was entered'], emp: ['Fecha del emplazamiento', 'Date of service of summons'],
   arch: ['Archivo en autos de la notificación', 'Date notice was filed in the record'], not: ['Fecha de la notificación', 'Date of service'], any: ['Fecha que inicia el conteo', 'Date that starts the count'] };
 const TRAMITES = {
-  'uscis-rfe': { G: 0, r: 'uscis', n: 12, u: 'weeks', e: 'aviso', w: ['No use esta opción para un RFE de I-539, I-601A o N-400: esos tienen 30 días. Tampoco para asilo ni refugio.', 'Do not use this for an RFE on Form I-539, I-601A or N-400: those have 30 days. Not for asylum or refugee cases either.'], t: ['Respuesta a un RFE, la mayoría de los formularios (máximo 12 semanas)', 'Response to an RFE, most forms (12-week maximum)'], c: '8 C.F.R. §§ 103.2(b)(8)(iv), 103.8(b)' },
+  'uscis-rfe': { G: 0, r: 'uscis', n: 12, u: 'weeks', e: 'aviso', w: ['No use esta opción para un RFE de I-539, I-601A o N-400: esos tienen 30 días. Tampoco para asilo ni refugio.', 'Do not use this for an RFE on Form I-539, I-601A or N-400: those have 30 days. Not for asylum or refugee cases either.'], t: ['Respuesta a un RFE, la mayoría de los formularios (máximo 12 semanas)', 'Response to an RFE, most forms (12-week maximum)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3' },
   'uscis-rfe-30': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un RFE de I-539, I-601A o N-400 (30 días)', 'Response to an RFE on Form I-539, I-601A or N-400 (30 days)'], c: '1 USCIS Policy Manual pt. E, ch. 6, § F.3; 8 C.F.R. §§ 103.8(b), 335.7' },
   'uscis-noid': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un NOID (máximo 30 días)', 'Response to a NOID (30-day maximum)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b)' },
   'uscis-i290b-appeal': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Apelación I-290B (30 días)', 'Form I-290B appeal (30 days)'], c: '8 C.F.R. §§ 1.2, 103.3(a)(2)(i), 103.8(b)', w: ['Si USCIS revocó una petición de inmigrante ya aprobada, el plazo es de 15 días. Escoja esa opción.', 'If USCIS revoked an approved immigrant petition, the period is 15 days. Choose that option.'], o: ['La apelación de un I-130 va a la BIA con el formulario EOIR-29, no con el I-290B.', 'An I-130 appeal goes to the BIA on Form EOIR-29, not Form I-290B.'] },
   'uscis-i290b-revocation': { G: 0, r: 'uscis', n: 15, u: 'days', e: 'dec', t: ['Apelación de la revocación de una petición de inmigrante (15 días)', 'Appeal of the revocation of an immigrant petition (15 days)'], c: '8 C.F.R. §§ 1.2, 103.8(b), 205.2(d)' },
   'uscis-i290b-motion': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Moción I-290B para reabrir o reconsiderar (30 días)', 'Form I-290B motion to reopen or reconsider (30 days)'], c: '8 C.F.R. §§ 1.2, 103.5(a)(1)(i), 103.8(b)' },
-  'uscis-abandono': { G: 0, a: 1, r: 'uscis', n: 12, u: 'weeks', e: 'rfe', t: ['Revisar una denegatoria por abandono de un RFE', 'Check an abandonment denial after an RFE'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), (b)(13)(i), (b)(15), 103.5(a), 103.8(b)', w: ['El máximo de 12 semanas no aplica a un RFE de I-539, I-601A o N-400.', 'The 12-week maximum does not apply to an RFE on Form I-539, I-601A or N-400.'] },
+  'uscis-abandono': { G: 0, a: 1, r: 'uscis', n: 12, u: 'weeks', e: 'rfe', t: ['Revisar una denegatoria por abandono de un RFE', 'Check an abandonment denial after an RFE'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), (b)(13)(i), (b)(15), 103.5(a), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3', w: ['El máximo de 12 semanas no aplica a un RFE de I-539, I-601A o N-400.', 'The 12-week maximum does not apply to an RFE on Form I-539, I-601A or N-400.'] },
   'eoir-bia-appeal': { G: 1, r: 'eoir', n: 30, u: 'days', e: 'ij', t: ['Apelación a la BIA, EOIR-26 (30 días)', 'Appeal to the BIA, EOIR-26 (30 days)'], c: '8 C.F.R. § 1003.38(b)' },
   'eoir-mtr-ij': { G: 1, r: 'eoir', n: 90, u: 'days', e: 'ij', t: ['Moción para reabrir ante el juez (90 días)', 'Motion to reopen before the judge (90 days)'], c: '8 U.S.C. § 1229a(c)(7)(C)(i); 8 C.F.R. § 1003.23(b)(1)', o: ['Hay excepciones a este plazo. Verifique si alguna aplica.', 'There are exceptions to this deadline. Check whether one applies.'] },
   'eoir-mtc-ij': { G: 1, r: 'eoir', n: 30, u: 'days', e: 'ij', t: ['Moción para reconsiderar ante el juez (30 días)', 'Motion to reconsider before the judge (30 days)'], c: '8 U.S.C. § 1229a(c)(6)(B); 8 C.F.R. § 1003.23(b)(1)' },
@@ -459,14 +460,15 @@ function abandono(p) {
   if (neg !== null && neg < rec) return mal(['La denegatoria es anterior al recibo de la respuesta. Revise las dos fechas.', 'The denial is dated before the response was received. Check both dates.']);
   const regla = service => M.compute({ rule: 'uscis', start: emi, n: p.n, unit: p.u, service, filing: 'paper', cierres: [...cierres] });
   const x = emi !== null && val.svc !== null ? regla(val.svc) : null, tope = x && (x.alt ?? x.deadline);
-  const tarde = rec > imp, pasa = x && imp > tope, medio = !tarde && pasa && rec > tope;
-  const titulo = tarde ? ['Llegó después de la fecha del RFE', 'Received after the RFE deadline'] : medio ? ['Llegó a tiempo según el RFE, pero después del máximo', 'On time under the RFE, but past the maximum'] : ['Llegó a tiempo según el RFE', 'On time under the RFE'];
-  const sub = rec === imp ? ['USCIS la recibió el mismo día del vencimiento.', 'USCIS received it on the due date.'] : tarde ? [`USCIS la recibió ${di(rec, imp)} después del vencimiento.`, `USCIS received it ${di(rec, imp)} after the due date.`] : [`USCIS la recibió ${di(rec, imp)} antes del vencimiento.`, `USCIS received it ${di(rec, imp)} before the due date.`];
+  const lim = M.siguiente(imp), ext = rec > imp && rec <= lim, tarde = rec > lim, limD = den === null ? null : M.siguiente(den), pasa = x && imp > tope, medio = !tarde && pasa && rec > tope;
+  const titulo = tarde ? ['Llegó después de la fecha del RFE', 'Received after the RFE deadline'] : medio ? ['Llegó a tiempo según el RFE, pero después del máximo', 'On time under the RFE, but past the maximum'] : ext ? ['Llegó a tiempo, si la respuesta fue por correo', 'On time, if the response was mailed'] : ['Llegó a tiempo según el RFE', 'On time under the RFE'];
+  const sub = ext ? [`La fecha del RFE cayó en un día no laborable. El manual de USCIS acepta por correo la respuesta recibida el próximo día laborable: ${F(lim)}.`, `The RFE deadline fell on a non-business day. The USCIS manual accepts a mailed response received on the next business day: ${F(lim)}.`] : rec === imp ? ['USCIS la recibió el mismo día del vencimiento.', 'USCIS received it on the due date.'] : tarde ? [`USCIS la recibió ${di(rec, imp)} después del vencimiento.`, `USCIS received it ${di(rec, imp)} after the due date.`] : [`USCIS la recibió ${di(rec, imp)} antes del vencimiento.`, `USCIS received it ${di(rec, imp)} before the due date.`];
   const h = [];
   if (den !== null) {
     h.push(den === imp ? ['La denegatoria usó la misma fecha límite del RFE.', 'The denial used the same deadline as the RFE.'] : [`La denegatoria usó una fecha ${di(den, imp)} ${den < imp ? 'más temprana' : 'más tarde'} que la del RFE.`, `The denial used a date ${di(den, imp)} ${den < imp ? 'earlier' : 'later'} than the RFE.`]);
-    if (den !== imp && (rec > den) !== tarde) h.push(tarde ? ['Con la fecha de la denegatoria, la respuesta llegó a tiempo. Con la del RFE, llegó tarde.', 'Under the date in the denial, the response was on time. Under the RFE, it was late.'] : ['Con la fecha de la denegatoria, la respuesta llegó tarde. Con la del RFE, llegó a tiempo.', 'Under the date in the denial, the response was late. Under the RFE, it was on time.']);
-    if (rec <= den && rec <= imp) h.push(['La respuesta llegó a tiempo con cualquiera de las dos fechas.', 'The response was on time under either date.']);
+    if (den !== imp && rec > den && rec <= limD) h.push(['La fecha de la denegatoria cayó en un día no laborable. Una respuesta por correo recibida el próximo día laborable también cuenta como a tiempo.', 'The date in the denial fell on a non-business day. A mailed response received on the next business day also counts as on time.']);
+    if (den !== imp && (rec > limD) !== tarde) h.push(tarde ? ['Con la fecha de la denegatoria, la respuesta llegó a tiempo. Con la del RFE, llegó tarde.', 'Under the date in the denial, the response was on time. Under the RFE, it was late.'] : ['Con la fecha de la denegatoria, la respuesta llegó tarde. Con la del RFE, llegó a tiempo.', 'Under the date in the denial, the response was late. Under the RFE, it was on time.']);
+    if (den !== imp && rec <= limD && !tarde) h.push(['La respuesta llegó a tiempo con cualquiera de las dos fechas.', 'The response was on time under either date.']);
   }
   if (x) {
     h.push(imp === x.deadline || imp === x.alt ? ['La fecha del RFE cuadra con el máximo de la regla.', 'The RFE deadline matches the maximum under the rule.'] : imp < tope ? [`La fecha del RFE da ${di(imp, tope)} menos que el máximo. USCIS puede dar menos tiempo.`, `The RFE deadline gives ${di(imp, tope)} less than the maximum. USCIS may give less time.`] : [`La fecha del RFE pasa del máximo por ${di(imp, tope)}. El reglamento no permite más de 12 semanas.`, `The RFE deadline goes past the maximum by ${di(imp, tope)}. The regulation allows no more than 12 weeks.`]);
@@ -511,7 +513,7 @@ function calcula() {
   if (avisoF) av.unshift(...['sinsumar', 'direccion'].map(k => L(AV[k]())));
   if (!c && x.early !== null) prud.push([t('prud'), F(x.early)]);
   let aut = p ? p.c : AUT[r] || '';
-  if (c && c.menos && id === 'uscis-rfe') aut += '; USCIS Policy Alert PA-2026-05 (Aug. 5, 2026)';
+  if (c && c.menos && id === 'uscis-rfe') aut += '; USCIS Policy Alert PA-2026-05, at 2 (Aug. 5, 2026)';
   if (id === 'eoir-bia-appeal' && start >= M.mk(2026, 12, 17)) {
     const diez = M.compute({ rule: 'eoir', start, n: 10, unit: 'days', cierres: [...cierres] });
     prud.push([t('prud'), F(diez.deadline)]);
