@@ -229,13 +229,9 @@ const Motor = (() => {
     if (start < mk(2026, 1, 1) && rule !== 'calendar' && rule !== 'business') warn.push({ k: 'hist' });
     return { rule, start, n, unit, direction, deadline: d, safe, alt, early, steps, warn };
   }
-  function internas(r) {
-    const base = Math.min(r.safe ?? r.deadline, r.early ?? Infinity), q = x => { while (off(r.rule, x)) x--; return x; }, a = q(base - 10), b = q(base - 7);
-    return r.direction === 'after' && a <= r.start ? null : [a, b];
-  }
   const feriados = (rule, y) => ({ legales: [...(CAL[rule] || federal)(y)].filter(([d]) => ymd(d)[0] === y).sort((a, b) => a[0] - b[0]),
     avisos: (rule === 'pr' ? [...CIERRES].filter(d => ymd(d)[0] === y).map(d => [d, null]) : rule === 'illinois' ? [...ilWatch(y)] : []).sort((a, b) => a[0] - b[0]), proyectado: rule === 'illinois' && !IL[y] });
-  return { compute, internas, feriados, parse, iso, wd, ymd, mk, N };
+  return { compute, feriados, parse, iso, wd, ymd, mk, N };
 })();
 const GRUPOS = [
   ['USCIS', 'USCIS'], ['Corte de Inmigración y BIA', 'Immigration Court and BIA'], ['Tribunales federales', 'Federal courts'],
@@ -291,7 +287,6 @@ const T = {
   mala: ['Revise la fecha: debe estar entre 2000 y 2099.', 'Check the date: it must be between 2000 and 2099.'], malan: ['El plazo debe ser un número entero de 1 a 3650.', 'The period must be a whole number from 1 to 3650.'],
   larga: ['Con ese plazo la fecha sale del calendario disponible. Use un plazo más corto.', 'That period runs past the available calendar. Use a shorter one.'],
   limite: ['Fecha límite', 'Deadline'], recibo: ['Fecha límite para que lo reciban', 'Must be received by'], prud: ['Fecha prudente', 'Safer date'], ext: ['Posible extensión, sin confirmar', 'Possible extension, unconfirmed'],
-  interna: ['Revisión interna', 'Internal review'], corto: ['El plazo es corto. Comience hoy.', 'This is a short deadline. Start today.'],
   como: ['Cómo se calculó', 'How it was calculated'], base: ['Fundamento', 'Authority'], ojo: ['Antes de confiar en esta fecha', 'Before relying on this date'],
   cutq: ['Es una fecha tope de elegibilidad (por ejemplo, cumplir 21 años)', 'This is an eligibility cutoff (for example, turning 21)'],
   cierres: ['Añadir cierres locales', 'Add local closures'], cierresh: ['Por huracán, orden del tribunal o cierre del circuito. Esos días se tratan como no laborables.', 'For a hurricane, court order or circuit closure. Those days are treated as non-business days.'], anadir: ['Añadir', 'Add'],
@@ -401,13 +396,13 @@ function calcula() {
   if (!p && n * { days: 1, weeks: 7, months: 31, years: 366 }[unit] > 36600) return vacio('larga');
   const x = M.compute({ rule: r, start, n, unit, direction: dir, service: svc ? val.svc : 'none', noService: !!(p && p.x), filing: val.fil || 'online', state: $('stF').hidden ? null : val.st || null, roll: val.roll, cutoff: $('cut').checked && !$('cutF').hidden, cierres: [...cierres] });
   const id = $('tr').value, av = x.warn.map(w => L(AV[w.k](w))), prud = [];
-  const fecha = x.safe ?? x.deadline; let z = M.internas(x);
+  const fecha = x.safe ?? x.deadline;
   if (x.safe !== null) prud.push([t('max'), F(x.deadline)]);
   if (x.early !== null) prud.push([t('prud'), F(x.early)]);
   let aut = p ? p.c : AUT[r] || '';
   if (id === 'eoir-bia-appeal' && start >= M.mk(2026, 12, 17)) {
     const diez = M.compute({ rule: 'eoir', start, n: 10, unit: 'days', cierres: [...cierres] });
-    prud.push([t('prud'), F(diez.deadline)]); z = M.internas(diez);
+    prud.push([t('prud'), F(diez.deadline)]);
     av.unshift(L(['Una regla nueva reduce este plazo a 10 días en la mayoría de los casos. El 16 de diciembre de 2026 un tribunal federal pospuso esa parte, así que siguen los 30 días mientras la orden esté vigente. Confirme su estado antes de presentar. La fecha prudente usa los 10 días.', 'A new rule cuts this period to 10 days in most cases. On December 16, 2026, a federal court postponed that part, so the 30 days remain while the order stands. Confirm its status before filing. The safer date uses the 10 days.']));
     aut += '; Amica Ctr. for Immigrant Rts. v. EOIR, No. 1:26-cv-00696 (D.D.C. Dec. 16, 2026) (Dkt. 69)';
   }
@@ -416,15 +411,14 @@ function calcula() {
   const bia = id === 'eoir-bia-appeal', rev = r === 'eoir' ? REV.eoir : REV.general, lim2 = bia ? 14 : 60;
   const viejo = r !== 'calendar' && r !== 'business' && h - rev > lim2 ? L([`Esta regla se revisó por última vez el ${F(rev)}. No use esta fecha sin confirmar la regla vigente.`, `This rule was last reviewed on ${F(rev)}. Do not use this date without confirming the current rule.`]) : '';
   const cerca = q === 0 ? ['Vence hoy.', 'Due today.'] : q < 0 ? [`Venció hace ${U(-q, 'days')}.`, `Passed ${U(-q, 'days')} ago.`] : [`Faltan ${U(q, 'days')}.`.replace('Faltan 1 ', 'Falta 1 '), `${U(q, 'days')} left.`];
-  const inter = z ? (z[0] === z[1] ? F(z[0]) : l === 'es' ? `entre el ${F(z[0])} y el ${F(z[1])}` : `between ${F(z[0])} and ${F(z[1])}`) : t('corto');
   const lim = r === 'uscis' || r === 'eoir' ? t('recibo') : t('limite'), pasos = x.steps.map(s => L(PASO[s.k](s)));
   const alto = [...(p && p.w ? [L(p.w)] : []), ...(p && p.g && p.r === 'pr' && $('gob').checked ? [L(['Si la entidad es una corporación pública, son 30 días, no 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.', 'If the entity is a public corporation, it is 30 days, not 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.'])] : [])];
   R.innerHTML = (viejo ? `<p class="viejo">${viejo}</p>` : '') + alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + `<p class="lab">${lim}</p><p class="fecha">${F(fecha)}</p><p class="sub" lang="${l === 'es' ? 'en' : 'es'}">${F(fecha, l === 'es' ? 'en' : 'es')}</p><p class="falta${q < 0 ? ' mal' : ''}">${L(cerca)}</p>` +
-    [...prud, ...ext, [t('interna'), inter]].map(([a, b]) => `<p class="caja"><b>${a}</b>${b}</p>`).join('') +
+    [...prud, ...ext].map(([a, b]) => `<p class="caja"><b>${a}</b>${b}</p>`).join('') +
     (av.length ? `<section><h2>${t('ojo')}</h2><ul>${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>` : '') +
     `<section><h2>${t('como')}</h2><ol>${pasos.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` +
     (aut ? `<section><h2>${t('base')}</h2><p>${esc(aut)}</p></section>` : '') + `<div class="acts"><button type="button" class="btn" id="cp">${t('copiar')}</button></div>`;
-  copia = [...(viejo ? [viejo, ''] : []), p ? L(p.t) : L(REG[r]), `${lim}: ${F(fecha, 'es')} / ${F(fecha, 'en')}`, ...[...prud, ...ext].map(([a, b]) => `${a}: ${b}`), `${t('interna')}: ${inter}`, '', `${t('como')}:`, ...pasos.map((a, i) => `${i + 1}. ${a}`), ...(aut ? ['', `${t('base')}: ${aut}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
+  copia = [...(viejo ? [viejo, ''] : []), p ? L(p.t) : L(REG[r]), `${lim}: ${F(fecha, 'es')} / ${F(fecha, 'en')}`, ...[...prud, ...ext].map(([a, b]) => `${a}: ${b}`), '', `${t('como')}:`, ...pasos.map((a, i) => `${i + 1}. ${a}`), ...(aut ? ['', `${t('base')}: ${aut}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
 }
 $('res').addEventListener('click', async e => {
   if (e.target.id !== 'cp') return;
