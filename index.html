@@ -49,6 +49,10 @@ select{text-overflow:ellipsis}
 .falta.mal{color:#a32020}
 .viejo{background:#a32020;color:#fff;font-weight:600;padding:14px 16px;border-radius:3px;margin-bottom:20px}
 .alto{border:2px solid #a32020;color:#7a1515;font-weight:600;padding:12px 16px;border-radius:3px;margin-bottom:18px}
+.nota{margin-top:8px;font-size:15px;font-weight:500;color:#7a1515}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:14px}
+.dos>div{background:var(--cream);border-radius:3px;padding:16px 18px;display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0}
+.dos .fecha{font-size:clamp(25px,2.7vw,31px)}.dos .sub{font-size:15px}
 .caja{margin-top:18px;padding:14px 16px;background:var(--cream);border-radius:3px}
 .caja b{display:block;font-weight:600}
 #res section{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
@@ -92,7 +96,7 @@ footer strong{color:var(--ink);font-weight:600}
 <fieldset><legend data-t="contar"></legend><div class="seg" id="dir"></div></fieldset>
 <fieldset id="rollF"><legend data-t="rollq"></legend><div class="seg" id="roll"></div></fieldset>
 </div></div>
-<div><label for="fe" id="feL"></label><input id="fe" type="date" min="2000-01-01" max="2099-12-31" required></div>
+<div><label for="fe" id="feL"></label><input id="fe" type="date" min="2000-01-01" max="2099-12-31" required aria-describedby="feH"><p class="nota" id="feH" data-t="norecibo"></p></div>
 <fieldset id="svcF"><legend data-t="svcq"></legend><div class="seg" id="svc"></div></fieldset>
 <fieldset id="filF"><legend data-t="filq"></legend><div class="seg" id="fil"></div></fieldset>
 <fieldset id="stF"><legend data-t="stq"></legend><div class="seg" id="st"></div></fieldset>
@@ -237,7 +241,7 @@ const GRUPOS = [
   ['USCIS', 'USCIS'], ['Corte de Inmigración y BIA', 'Immigration Court and BIA'], ['Tribunales federales', 'Federal courts'],
   ['Puerto Rico', 'Puerto Rico'], ['Illinois', 'Illinois'], ['Otro plazo', 'Other deadline']];
 const EV = {
-  aviso: ['Fecha del aviso', 'Date of the notice'], dec: ['Fecha de la decisión', 'Date of the decision'], ij: ['Fecha de la decisión del juez', "Date of the judge's decision"],
+  aviso: ['Fecha impresa en el aviso', 'Date printed on the notice'], dec: ['Fecha impresa en la decisión', 'Date printed on the decision'], ij: ['Fecha de la decisión del juez', "Date of the judge's decision"],
   bia: ['Fecha de la decisión de la BIA', 'Date of the BIA decision'], aud: ['Fecha de la audiencia', 'Hearing date'], rec: ['Fecha en que la corte recibió el escrito', 'Date the court received the filing'],
   orden: ['Fecha de la orden final de remoción', 'Date of the final removal order'], reg: ['Fecha de registro de la sentencia', 'Date judgment was entered'], emp: ['Fecha del emplazamiento', 'Date of service of summons'],
   arch: ['Archivo en autos de la notificación', 'Date notice was filed in the record'], not: ['Fecha de la notificación', 'Date of service'], any: ['Fecha que inicia el conteo', 'Date that starts the count'] };
@@ -281,6 +285,7 @@ const T = {
   f3: ['El cálculo se hace en su navegador. Las fechas que entra no se guardan ni se envían.', 'The calculation runs in your browser. The dates you enter are not saved or sent.'],
   f4: ['Reglas revisadas el 18 de diciembre de 2026.', 'Rules reviewed December 18, 2026.'],
   vacio: ['Escoja el trámite y la fecha. El plazo saldrá aquí.', 'Choose the filing and the date. The deadline will appear here.'],
+  norecibo: ['No use la fecha en que lo recibió: daría un plazo más tarde que el real.', 'Do not use the date you received it: that would give a deadline later than the real one.'],
   faltaf: ['Indique si va a presentar en papel o en línea. La respuesta puede cambiar la fecha.', 'Select paper or online filing. The answer can change the date.'],
   max: ['Último día según el manual', 'Last day under the manual'],
   falta: ['Indique cómo se notificó. La respuesta puede cambiar la fecha.', 'Select how it was served. The answer can change the date.'],
@@ -339,7 +344,7 @@ function forma() {
   if (r === 'business') $('u').value = 'days';
   keep($('u'), Object.keys(UN).filter(u => r !== 'business' || u === 'days').map(u => `<option value="${u}">${L(UN[u])[1]}</option>`).join(''));
   $('feL').textContent = L(EV[p ? p.e : 'any']);
-  $('svcF').hidden = !svc; $('filF').hidden = r !== 'uscis' || dir !== 'after' || !['days', 'weeks'].includes(p ? p.u : $('u').value); $('stF').hidden = !['frcp', 'frap'].includes(r) || dir !== 'after' || $('tr').value === 'pfr-circuit'; $('rollF').hidden = r !== 'calendar'; $('cutF').hidden = $('filF').hidden; $('gobF').hidden = !(p && p.g);
+  $('svcF').hidden = !svc; $('filF').hidden = r !== 'uscis' || dir !== 'after' || !['days', 'weeks'].includes(p ? p.u : $('u').value); $('stF').hidden = !['frcp', 'frap'].includes(r) || dir !== 'after' || $('tr').value === 'pfr-circuit'; $('rollF').hidden = r !== 'calendar'; $('feH').hidden = r !== 'uscis' || dir !== 'after'; $('cutF').hidden = $('filF').hidden; $('gobF').hidden = !(p && p.g);
   if (svc && !SV[r].includes(val.svc)) val.svc = null;
   if (p && p.g) $('gobT').textContent = (p.r === 'pr' ? ['El gobierno de Puerto Rico, un municipio o sus funcionarios son parte. No marque esto por una corporación pública', 'The Puerto Rico government, a municipality or their officers are a party. Do not check this for a public corporation'] : ['Estados Unidos, una agencia federal o ciertos funcionarios federales son parte', 'The United States, a federal agency or certain federal officers are a party'])[l === 'es' ? 0 : 1] + ` (${U(p.g, p.u)})`;
   ['dir', 'roll', 'fil', 'st'].forEach(k => seg(k)); seg('svc', SV[r]);
@@ -397,7 +402,6 @@ function calcula() {
   const x = M.compute({ rule: r, start, n, unit, direction: dir, service: svc ? val.svc : 'none', noService: !!(p && p.x), filing: val.fil || 'online', state: $('stF').hidden ? null : val.st || null, roll: val.roll, cutoff: $('cut').checked && !$('cutF').hidden, cierres: [...cierres] });
   const id = $('tr').value, av = x.warn.map(w => L(AV[w.k](w))), prud = [];
   const fecha = x.safe ?? x.deadline;
-  if (x.safe !== null) prud.push([t('max'), F(x.deadline)]);
   if (x.early !== null) prud.push([t('prud'), F(x.early)]);
   let aut = p ? p.c : AUT[r] || '';
   if (id === 'eoir-bia-appeal' && start >= M.mk(2026, 12, 17)) {
@@ -413,12 +417,13 @@ function calcula() {
   const cerca = q === 0 ? ['Vence hoy.', 'Due today.'] : q < 0 ? [`Venció hace ${U(-q, 'days')}.`, `Passed ${U(-q, 'days')} ago.`] : [`Faltan ${U(q, 'days')}.`.replace('Faltan 1 ', 'Falta 1 '), `${U(q, 'days')} left.`];
   const lim = r === 'uscis' || r === 'eoir' ? t('recibo') : t('limite'), pasos = x.steps.map(s => L(PASO[s.k](s)));
   const alto = [...(p && p.w ? [L(p.w)] : []), ...(p && p.g && p.r === 'pr' && $('gob').checked ? [L(['Si la entidad es una corporación pública, son 30 días, no 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.', 'If the entity is a public corporation, it is 30 days, not 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.'])] : [])];
-  R.innerHTML = (viejo ? `<p class="viejo">${viejo}</p>` : '') + alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + `<p class="lab">${lim}</p><p class="fecha">${F(fecha)}</p><p class="sub" lang="${l === 'es' ? 'en' : 'es'}">${F(fecha, l === 'es' ? 'en' : 'es')}</p><p class="falta${q < 0 ? ' mal' : ''}">${L(cerca)}</p>` +
+  const bloque = (a, d) => `<div><p class="lab">${a}</p><p class="fecha">${F(d)}</p><p class="sub" lang="${l === 'es' ? 'en' : 'es'}">${F(d, l === 'es' ? 'en' : 'es')}</p></div>`;
+  R.innerHTML = (viejo ? `<p class="viejo">${viejo}</p>` : '') + alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + (x.safe !== null ? `<p class="lab" style="margin-bottom:10px">${lim}</p><div class="dos">${bloque(t('prud'), x.safe)}${bloque(t('max'), x.deadline)}</div>` : bloque(lim, fecha)) + `<p class="falta${q < 0 ? ' mal' : ''}">${L(cerca)}${x.safe !== null ? ' ' + L(['Se cuenta hasta la fecha prudente.', 'Counted to the safer date.']) : ''}</p>` +
     [...prud, ...ext].map(([a, b]) => `<p class="caja"><b>${a}</b>${b}</p>`).join('') +
     (av.length ? `<section><h2>${t('ojo')}</h2><ul>${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>` : '') +
     `<section><h2>${t('como')}</h2><ol>${pasos.map(a => `<li>${esc(a)}</li>`).join('')}</ol></section>` +
     (aut ? `<section><h2>${t('base')}</h2><p>${esc(aut)}</p></section>` : '') + `<div class="acts"><button type="button" class="btn" id="cp">${t('copiar')}</button></div>`;
-  copia = [...(viejo ? [viejo, ''] : []), p ? L(p.t) : L(REG[r]), `${lim}: ${F(fecha, 'es')} / ${F(fecha, 'en')}`, ...[...prud, ...ext].map(([a, b]) => `${a}: ${b}`), '', `${t('como')}:`, ...pasos.map((a, i) => `${i + 1}. ${a}`), ...(aut ? ['', `${t('base')}: ${aut}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
+  copia = [...(viejo ? [viejo, ''] : []), p ? L(p.t) : L(REG[r]), ...(x.safe !== null ? [[`${lim}. ${t('prud')}`, x.safe], [t('max'), x.deadline]] : [[lim, fecha]]).map(([a, d]) => `${a}: ${F(d, 'es')} / ${F(d, 'en')}`), ...[...prud, ...ext].map(([a, b]) => `${a}: ${b}`), '', `${t('como')}:`, ...pasos.map((a, i) => `${i + 1}. ${a}`), ...(aut ? ['', `${t('base')}: ${aut}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
 }
 $('res').addEventListener('click', async e => {
   if (e.target.id !== 'cp') return;
