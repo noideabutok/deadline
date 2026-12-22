@@ -180,11 +180,11 @@ const Motor = (() => {
   let extra = new Set();
   const why = (rule, d) => wd(d) === 5 ? 'sat' : wd(d) === 6 ? 'sun' : extra.has(d) ? 'loc' : hol(rule, d);
   const off = (rule, d) => !!why(rule, d);
-  const stateHol = (st, y) => st === 'IL' ? new Map([[observed(mk(y, 2, 12)), 'lin'], ...ilWatch(y)]) : new Map([...pr(y)].filter(([d]) => !federal(y).has(d)));
+  const stateHol = (st, y) => st === 'IL' ? new Map([[observed(mk(y, 2, 12)), 'lin'], [nth(y, 11, 3, 4) + 1, 'fri'], ...ilWatch(y)]) : new Map([...pr(y)].filter(([d]) => !federal(y).has(d)));
   const addMonths = (d, n) => { let [y, m, q] = ymd(d); m += n - 1; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12 + 1; return mk(y, m, Math.min(q, dim(y, m))); };
   const DIC24 = mk(2026, 12, 24);
-  const previo = d => { while (off('uscis', d) || d === DIC24) d--; return d; };
-  const siguiente = d => { while (off('uscis', d)) d++; return d; };
+  const previo = (d, cierres = []) => { extra = new Set(cierres); while (off('uscis', d) || d === DIC24) d--; return d; };
+  const siguiente = (d, cierres = []) => { extra = new Set(cierres); while (off('uscis', d)) d++; return d; };
   const add = (d, n, u) => u === 'days' ? d + n : u === 'weeks' ? d + 7 * n : addMonths(d, u === 'years' ? 12 * n : n);
 
   function compute({ rule, start, n, unit, direction = 'after', service = 'none', noService = false, filing = 'paper', state = null, roll = 'none', cutoff = false, cierres = [] }) {
@@ -200,12 +200,21 @@ const Motor = (() => {
     else if (rule === 'business') { d = biz(start, n); log('biz', d, { n, s }); }
     else if (rule === 'frcp' || rule === 'frap') {
       d = rollTo(count(start), s);
+      let baseAlt = null, stName = null;
       if (state && s === 1) {
         const h = stateHol(state, ymd(d)[0]);
-        if (h.has(d)) { alt = d + 1; while (off(rule, alt) || stateHol(state, ymd(alt)[0]).has(alt)) alt++; warn.push({ k: 'stateHol', name: h.get(d) }); }
+        if (h.has(d)) { stName = h.get(d); baseAlt = d + 1; while (off(rule, baseAlt) || stateHol(state, ymd(baseAlt)[0]).has(baseAlt)) baseAlt++; }
       }
-      if (service === 'mail' && s === 1 && !noService) { log('mail3', d + 3); d = rollTo(d + 3, 1); if (alt !== null && alt <= d) { alt = null; warn.pop(); } }
-      else if (service === 'email' && !noService) log('no3', d);
+      if (service === 'mail' && s === 1 && !noService) {
+        log('mail3', d + 3); d = rollTo(d + 3, 1);
+        if (baseAlt !== null) { baseAlt = quiet(baseAlt + 3, 1); while (off(rule, baseAlt) || stateHol(state, ymd(baseAlt)[0]).has(baseAlt)) baseAlt++; }
+      } else if (service === 'email' && !noService) log('no3', d);
+      if (state && s === 1) {
+        const h = stateHol(state, ymd(d)[0]);
+        if (h.has(d)) { stName ||= h.get(d); alt = d + 1; while (off(rule, alt) || stateHol(state, ymd(alt)[0]).has(alt)) alt++; }
+        else if (baseAlt !== null && baseAlt > d) alt = baseAlt;
+        if (alt !== null) warn.push({ k: 'stateHol', name: stName });
+      }
     } else if (rule === 'illinois') {
       let t = start;
       if (service === 'mail') { t = start + 4; log('ilmail', t); }
@@ -215,13 +224,18 @@ const Motor = (() => {
       const w = ilWatch(ymd(d)[0]); if (w.has(d)) warn.push({ k: 'ilwatch', name: w.get(d) });
       warn.push({ k: 'illocal' });
     } else if (rule === 'pr') {
-      let q = n;
-      if (service === 'mail' && !noService && s === 1) { q = n + 3; log('prmail', start, { n: q }); }
-      if (unit === 'days' && q < 7) { d = biz(start, q); log('prshort', d, { n: q, s }); }
-      else d = rollTo(count(start, q), s);
+      if (unit === 'days' && n < 7) {
+        d = start; for (let c = 0; c < n;) { d += s; if (!off(rule, d) && !CIERRES.has(d)) c++; }
+        log('prshort', d, { n, s });
+        if (service === 'mail' && !noService && s === 1) { log('mail3', d + 3); d = rollTo(d + 3, 1); }
+      } else {
+        let q = n;
+        if (service === 'mail' && !noService && s === 1) { q = n + 3; log('prmail', start, { n: q }); }
+        d = rollTo(count(start, q), s);
+      }
       if (s < 0) warn.push({ k: 'back' });
       let c = false; while (CIERRES.has(d) || off(rule, d)) { log(CIERRES.has(d) ? 'cierre' : 'roll', d, { why: why(rule, d), s }); c = true; d += s; }
-      if (c) warn.push({ k: 'cierre' });
+      if (c) warn.push({ k: 'cierre', s });
       warn.push({ k: 'prgov' });
     } else if (rule === 'eoir') {
       const r = count(start); d = rollTo(r, 1);
@@ -240,6 +254,7 @@ const Motor = (() => {
         if (r !== d) { if (unit === 'weeks') { safe = quiet(r, -1); warn.push({ k: 'uscissem' }); } else { early = quiet(r, -1); warn.push({ k: 'uscisroll' }); } }
       }
       else if (off(rule, d)) { early = quiet(d, -1); warn.push({ k: 'uscisnoroll' }); }
+      if (filing === 'online') warn.push({ k: 'uscisutc' });
       warn.unshift({ k: 'uscisrec' });
     }
     if (early === null && safe === null && s > 0 && duda && ['frcp', 'frap', 'eoir', 'illinois', 'pr'].includes(rule)) { early = quiet(raw, -1); if (rule !== 'illinois') warn.push({ k: 'observado' }); }
@@ -391,12 +406,13 @@ const PASO = {
   no3: () => ['La notificación electrónica no añade 3 días.', 'Electronic service does not add 3 days.'],
   ilmail: s => [`La notificación por correo se completa 4 días después del envío: ${F(s.d)}.`, `Service by mail is complete 4 days after mailing: ${F(s.d)}.`],
   ilcarrier: s => [`La notificación por mensajería se completa al tercer día laborable del tribunal: ${F(s.d)}.`, `Service by carrier is complete on the third court day: ${F(s.d)}.`],
-  cierre: s => [`${F(s.d)}: cierre total del Poder Judicial. El plazo pasa al próximo día laborable.`, `${F(s.d)}: full court closure. The deadline moves to the next working day.`],
+  cierre: s => [`${F(s.d)}: cierre total del Poder Judicial. El plazo pasa al día laborable ${s.s > 0 ? 'siguiente' : 'anterior'}.`, `${F(s.d)}: full court closure. The deadline moves to the ${s.s > 0 ? 'next' : 'previous'} working day.`],
   prmail: s => [`Por notificarse por correo, el plazo sube a ${s.n} días.`, `Service by mail extends the period to ${s.n} days.`],
-  prshort: s => [`${U(s.n, 'days')}, sin contar sábados, domingos ni feriados porque el término es menor de 7 días: ${F(s.d)}.`, `${U(s.n, 'days')}, skipping Saturdays, Sundays and holidays because the period is under 7 days: ${F(s.d)}.`]
+  prshort: s => [`${U(s.n, 'days')}, sin contar sábados, domingos, feriados ni cierres totales porque el término es menor de 7 días: ${F(s.d)}.`, `${U(s.n, 'days')}, skipping Saturdays, Sundays, holidays and full court closures because the period is under 7 days: ${F(s.d)}.`]
 };
 const AV = {
   uscisrec: () => ['Cuenta la fecha en que USCIS lo recibe. No basta con haberlo enviado.', 'What counts is when USCIS receives it. Mailing it is not enough.'],
+  uscisutc: () => ['El portal myUSCIS cierra el día a medianoche UTC (8:00 p. m. hora de Puerto Rico; 6:00 p. m. CST / 7:00 p. m. CDT en Illinois). Presente antes de esa hora local.', 'The myUSCIS portal cuts off the day at midnight UTC (8:00 p.m. Puerto Rico time; 6:00 p.m. CST / 7:00 p.m. CDT in Illinois). File before that local time.'],
   uscisroll: () => ['La fecha se movió porque el plazo terminaba en un día no laborable. Use la fecha prudente y no dependa de esa extensión.', 'The date moved because the period ended on a non-business day. Use the safer date and do not rely on that extension.'],
   uscisnoroll: () => ['La fecha cae en un día no laborable y no se extiende con los datos que escogió. Use la fecha prudente.', 'The date falls on a non-business day and is not extended under your selections. Use the safer date.'],
   uscisold: w => w.dos ? ['El plazo terminó en un día no laborable, antes de la guía del 23 de octubre de 2026 sobre fines de semana y feriados. Por eso se muestran las dos fechas.', 'The period ended on a non-business day, before the October 23, 2026 guidance on weekends and holidays. Both dates are shown for that reason.'] : ['Para presentaciones anteriores al 23 de octubre de 2026, revise la regla que estaba vigente sobre fines de semana y feriados.', 'For filings before October 23, 2026, check the weekend and holiday rule then in effect.'],
@@ -409,7 +425,7 @@ const AV = {
   ilwatch: w => [`Es un feriado que aparece en una ley, pero no en la orden del Tribunal Supremo de Illinois (${nom(w.name)}). Trate esta fecha como el vencimiento.`, `This is a statutory holiday that is not in the Illinois Supreme Court order (${nom(w.name)}). Treat this date as the deadline.`],
   illocal: () => ['Cada circuito, incluido Cook County, puede tener cierres adicionales. Verifique su calendario.', 'Each circuit, including Cook County, may have additional closures. Check its calendar.'],
   ilproj: () => ['Solo están incorporados los calendarios oficiales de Illinois de 2026 y 2027. Los demás años son proyecciones.', 'Only the official 2026 and 2027 Illinois calendars are built in. Other years are projections.'],
-  cierre: () => ['El plazo vencía en un cierre total del Poder Judicial y pasó al próximo día laborable por resolución del Tribunal Supremo, 2026 TSPR 6.', 'The deadline fell on a full court closure and moved to the next working day under a Supreme Court resolution, 2026 TSPR 6.'],
+  cierre: w => w.s < 0 ? ['El plazo vencía en un cierre total del Poder Judicial y se movió al día laborable anterior por cautela (2026 TSPR 6).', 'The deadline fell on a full court closure and moved to the previous working day for safety (2026 TSPR 6).'] : ['El plazo vencía en un cierre total del Poder Judicial y pasó al próximo día laborable por resolución del Tribunal Supremo, 2026 TSPR 6.', 'The deadline fell on a full court closure and moved to the next working day under a Supreme Court resolution, 2026 TSPR 6.'],
   prgov: () => ['El gobernador puede decretar feriados adicionales. Verifique si hubo alguno.', 'The governor may declare additional holidays. Check whether one applies.'],
   ilabre: () => ['Un circuito puede abrir en un feriado de la lista oficial. Use la fecha prudente.', 'A circuit may open on a listed holiday. Use the safer date.'],
   observado: () => ['El plazo se movió por un feriado cuyo efecto en este cómputo puede discutirse. Use la fecha prudente.', 'The deadline moved because of a holiday whose effect on this count can be disputed. Use the safer date.'],
@@ -430,14 +446,14 @@ const copiaB = b => b.map(([a, d]) => `${a}: ${F(d, 'es')} / ${F(d, 'en')}`);
 const boton = () => `<div class="acts"><button type="button" class="btn" id="cp">${t('copiar')}</button></div>`;
 
 function soloAviso(p, imp, pide) {
-  const seg = M.previo(imp), b = [[t('segun'), imp], ...(seg < imp ? [[t('prud'), seg]] : [])], av = ['sinsumar', 'direccion'].map(k => L(AV[k]())), falta = t(pide === 'falta' ? 'falta' : 'completa');
+  const seg = M.previo(imp, [...cierres]), b = [[t('segun'), imp], ...(seg < imp ? [[t('prud'), seg]] : [])], av = ['sinsumar', 'direccion'].map(k => L(AV[k]())), falta = t(pide === 'falta' ? 'falta' : 'completa');
   $('res').innerHTML = bloques(b) + cuenta(imp) + `<div class="comp"><h2>${t('compara')}</h2><p>${falta}</p></div>` + lista2('ojo', av) + boton();
   copia = [L(p.t), ...copiaB(b), '', `${t('ojo')}:`, ...av.map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
 }
 
 function comprueba(x, imp, id) {
   const tope = imp === x.alt ? x.alt : x.deadline, dif = imp - tope, mas = dif > 0, menos = dif < 0;
-  const seg = menos ? M.previo(imp) : x.safe ?? x.early ?? M.previo(tope);
+  const seg = menos ? M.previo(imp, [...cierres]) : x.safe ?? x.early ?? M.previo(tope, [...cierres]);
   const cuanto = !dif ? L(['Ninguna', 'None']) : menos ? L([`${U(-dif, 'days')} menos que la regla`, `${U(-dif, 'days')} less than the rule`]) : L([`${U(dif, 'days')} más que la regla`, `${U(dif, 'days')} more than the rule`]);
   const fin = [menos ? L(['Use la fecha del aviso. ' + (id === 'uscis-rfe' ? 'USCIS puede dar menos de 12 semanas.' : 'La regla fija un máximo y USCIS puede dar menos tiempo.'), 'Use the deadline in the notice. ' + (id === 'uscis-rfe' ? 'USCIS may give less than 12 weeks.' : 'The rule sets a maximum and USCIS may give less time.')])
     : mas ? L([`El aviso pasa del máximo. Presente a más tardar el ${F(seg)} y guarde copia del aviso y del sobre.`, `The notice goes past the maximum. File no later than ${F(seg)} and keep a copy of the notice and envelope.`])
@@ -455,12 +471,13 @@ function abandono(p) {
   const R = $('res'), [emi, imp, rec, den, neg] = ['fe', 'imp', 'rec', 'den', 'neg'].map(k => M.parse($(k).value)), di = (a, b) => U(Math.abs(a - b), 'days');
   const mal = m => { copia = ''; R.innerHTML = `<div class="comp dif" style="margin:0"><p>${L(m)}</p></div>`; };
   if (imp === null || rec === null) { copia = ''; R.innerHTML = `<p class="empty">${t('abvacio')}</p>`; return; }
+  if ([emi, imp, rec, den, neg].some(d => d !== null && (M.ymd(d)[0] < 2000 || M.ymd(d)[0] > 2099))) return mal(T.mala);
   if (rec > hoy()) return mal(['La fecha de recibo no puede estar en el futuro. Revísela.', 'The date received cannot be in the future. Check it.']);
   if (emi !== null && [imp, rec, den, neg].some(d => d !== null && d <= emi)) return mal(['Hay una fecha anterior o igual a la emisión del RFE. Revíselas.', 'One of the dates is on or before the issue date of the RFE. Check them.']);
   if (neg !== null && neg < rec) return mal(['La denegatoria es anterior al recibo de la respuesta. Revise las dos fechas.', 'The denial is dated before the response was received. Check both dates.']);
   const regla = service => M.compute({ rule: 'uscis', start: emi, n: p.n, unit: p.u, service, filing: 'paper', cierres: [...cierres] });
   const x = emi !== null && val.svc !== null ? regla(val.svc) : null, tope = x && (x.alt ?? x.deadline);
-  const lim = M.siguiente(imp), ext = rec > imp && rec <= lim, tarde = rec > lim, limD = den === null ? null : M.siguiente(den), pasa = x && imp > tope, medio = !tarde && pasa && rec > tope;
+  const lim = M.siguiente(imp, [...cierres]), ext = rec > imp && rec <= lim, tarde = rec > lim, limD = den === null ? null : M.siguiente(den, [...cierres]), pasa = x && imp > tope, medio = !tarde && pasa && rec > tope;
   const titulo = tarde ? ['Llegó después de la fecha del RFE', 'Received after the RFE deadline'] : medio ? ['Llegó a tiempo según el RFE, pero después del máximo', 'On time under the RFE, but past the maximum'] : ext ? ['Llegó a tiempo, si la respuesta fue por correo', 'On time, if the response was mailed'] : ['Llegó a tiempo según el RFE', 'On time under the RFE'];
   const sub = ext ? [`La fecha del RFE cayó en un día no laborable. El manual de USCIS acepta por correo la respuesta recibida el próximo día laborable: ${F(lim)}.`, `The RFE deadline fell on a non-business day. The USCIS manual accepts a mailed response received on the next business day: ${F(lim)}.`] : rec === imp ? ['USCIS la recibió el mismo día del vencimiento.', 'USCIS received it on the due date.'] : tarde ? [`USCIS la recibió ${di(rec, imp)} después del vencimiento.`, `USCIS received it ${di(rec, imp)} after the due date.`] : [`USCIS la recibió ${di(rec, imp)} antes del vencimiento.`, `USCIS received it ${di(rec, imp)} before the due date.`];
   const h = [];
@@ -480,8 +497,10 @@ function abandono(p) {
   } else h.push(['Escriba la fecha de emisión y cómo se notificó para comprobar las fechas con la regla.', 'Enter the issue date and how it was served to check the dates against the rule.']);
   const filas = [...(emi !== null ? [[t('emi'), emi]] : []), [t('recibida'), rec], [t('limrfe'), imp], ...(den !== null ? [[t('usada'), den]] : []), ...(x ? [[t('regla'), tope]] : []), ...(neg !== null ? [[t('negq'), neg]] : [])].sort((a, b) => a[1] - b[1]);
   const mo = neg === null ? null : ['none', 'mail'].map(service => M.compute({ rule: 'uscis', start: neg, n: 30, unit: 'days', service, filing: 'paper', cierres: [...cierres] }));
-  const mb = mo && [[t('m30'), mo[0].early ?? mo[0].deadline], [t('m33'), mo[1].deadline]], venc = mb && hoy() > mb[1][1];
+  const mb = mo && [[t('m30'), mo[0].early ?? mo[0].deadline], [t('m33'), mo[1].early ?? mo[1].deadline]], venc = mb && hoy() > mb[1][1];
+  const preGuia = (ext && imp < M.mk(2026, 10, 23)) || (den !== null && rec > den && rec <= limD && den < M.mk(2026, 10, 23));
   const av = [['Una denegatoria solo por abandono no se apela. Admite una moción para reabrir.', 'A denial based only on abandonment cannot be appealed. It allows a motion to reopen.'],
+    ...(preGuia ? [AV.uscisold({ dos: false })] : []),
     ...(venc ? [['El plazo de la moción ya pasó. USCIS puede excusar la tardanza si fue razonable y estuvo fuera del control de la persona.', 'The motion deadline has passed. USCIS may excuse the delay if it was reasonable and beyond the person\'s control.']] : []),
     ['El tracking debe mostrar la dirección exacta del coversheet. Guarde también prueba de lo que envió.', 'Tracking must show the exact address on the coversheet. Keep proof of what was sent as well.'],
     ['Confirme cada fecha en las cartas.', 'Confirm each date on the letters.'], p.w].map(L);
@@ -516,7 +535,7 @@ function calcula() {
   if (c && c.menos && id === 'uscis-rfe') aut += '; USCIS Policy Alert PA-2026-05, at 2 (Aug. 5, 2026)';
   if (id === 'eoir-bia-appeal' && start >= M.mk(2026, 12, 17)) {
     const diez = M.compute({ rule: 'eoir', start, n: 10, unit: 'days', cierres: [...cierres] });
-    prud.push([t('prud'), F(diez.deadline)]);
+    prud.push([L(['Fecha prudente (regla de 10 días)', 'Safer date (10-day rule)']), F(diez.early ?? diez.deadline)]);
     av.unshift(L(['Una regla nueva reduce este plazo a 10 días en la mayoría de los casos. El 16 de diciembre de 2026 un tribunal federal pospuso esa parte, así que siguen los 30 días mientras la orden esté vigente. Confirme su estado antes de presentar. La fecha prudente usa los 10 días.', 'A new rule cuts this period to 10 days in most cases. On December 16, 2026, a federal court postponed that part, so the 30 days remain while the order stands. Confirm its status before filing. The safer date uses the 10 days.']));
     aut += '; Amica Ctr. for Immigrant Rts. v. EOIR, No. 1:26-cv-00696 (D.D.C. Dec. 16, 2026) (Dkt. 69)';
   }
