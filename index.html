@@ -211,9 +211,9 @@ const Motor = (() => {
       } else if (service === 'email' && !noService) log('no3', d);
       if (state && s === 1) {
         const h = stateHol(state, ymd(d)[0]);
-        if (h.has(d)) { stName ||= h.get(d); alt = d + 1; while (off(rule, alt) || stateHol(state, ymd(alt)[0]).has(alt)) alt++; }
+        if (h.has(d)) { stName ||= h.get(d); let altD = d + 1; while (off(rule, altD) || stateHol(state, ymd(altD)[0]).has(altD)) altD++; alt = baseAlt !== null ? Math.max(altD, baseAlt) : altD; }
         else if (baseAlt !== null && baseAlt > d) alt = baseAlt;
-        if (alt !== null) warn.push({ k: 'stateHol', name: stName });
+        if (alt !== null) warn.push({ k: 'stateHol', name: stName, state });
       }
     } else if (rule === 'illinois') {
       let t = start;
@@ -224,18 +224,25 @@ const Motor = (() => {
       const w = ilWatch(ymd(d)[0]); if (w.has(d)) warn.push({ k: 'ilwatch', name: w.get(d) });
       warn.push({ k: 'illocal' });
     } else if (rule === 'pr') {
+      const interC = []; let oneStep = null;
       if (unit === 'days' && n < 7) {
-        d = start; for (let c = 0; c < n;) { d += s; if (!off(rule, d) && !CIERRES.has(d)) c++; }
+        d = start; for (let c = 0; c < n;) { d += s; if (!off(rule, d)) { c++; if (CIERRES.has(d) && c < n) interC.push(d); } }
         log('prshort', d, { n, s });
-        if (service === 'mail' && !noService && s === 1) { log('mail3', d + 3); d = rollTo(d + 3, 1); }
+        if (service === 'mail' && !noService && s === 1) {
+          log('mail3', d + 3); d = rollTo(d + 3, 1);
+          oneStep = start + n + 3; while (off(rule, oneStep) || CIERRES.has(oneStep)) oneStep++;
+        }
       } else {
-        let q = n;
-        if (service === 'mail' && !noService && s === 1) { q = n + 3; log('prmail', start, { n: q }); }
-        d = rollTo(count(start, q), s);
+        if (service === 'mail' && !noService && s === 1) {
+          if (unit === 'days') { const q = n + 3; log('prmail', start, { n: q }); d = rollTo(count(start, q), s); }
+          else { const b = count(start, n); log('mail3', b + 3); d = rollTo(b + 3, 1); }
+        } else d = rollTo(count(start, n), s);
       }
       if (s < 0) warn.push({ k: 'back' });
-      let c = false; while (CIERRES.has(d) || off(rule, d)) { log(CIERRES.has(d) ? 'cierre' : 'roll', d, { why: why(rule, d), s }); c = true; d += s; }
+      let c = false; while (CIERRES.has(d) || off(rule, d)) { if (!CIERRES.has(d)) duda = duda || dudoso(rule, d); log(CIERRES.has(d) ? 'cierre' : 'roll', d, { why: why(rule, d), s }); c = true; d += s; }
       if (c) warn.push({ k: 'cierre', s });
+      if (interC.length) warn.push({ k: 'prcierrint', fechas: interC });
+      if (oneStep !== null && oneStep < d) { early = oneStep; warn.push({ k: 'prshortmail', n: n + 3, d: oneStep }); }
       warn.push({ k: 'prgov' });
     } else if (rule === 'eoir') {
       const r = count(start); d = rollTo(r, 1);
@@ -286,7 +293,7 @@ const TRAMITES = {
   'uscis-i290b-appeal': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Apelación I-290B (30 días)', 'Form I-290B appeal (30 days)'], c: '8 C.F.R. §§ 1.2, 103.3(a)(2)(i), 103.8(b)', w: ['Si USCIS revocó una petición de inmigrante ya aprobada, el plazo es de 15 días. Escoja esa opción.', 'If USCIS revoked an approved immigrant petition, the period is 15 days. Choose that option.'], o: ['La apelación de un I-130 va a la BIA con el formulario EOIR-29, no con el I-290B.', 'An I-130 appeal goes to the BIA on Form EOIR-29, not Form I-290B.'] },
   'uscis-i290b-revocation': { G: 0, r: 'uscis', n: 15, u: 'days', e: 'dec', t: ['Apelación de la revocación de una petición de inmigrante (15 días)', 'Appeal of the revocation of an immigrant petition (15 days)'], c: '8 C.F.R. §§ 1.2, 103.8(b), 205.2(d)' },
   'uscis-i290b-motion': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Moción I-290B para reabrir o reconsiderar (30 días)', 'Form I-290B motion to reopen or reconsider (30 days)'], c: '8 C.F.R. §§ 1.2, 103.5(a)(1)(i), 103.8(b)' },
-  'uscis-abandono': { G: 0, a: 1, r: 'uscis', n: 12, u: 'weeks', e: 'rfe', t: ['Revisar una denegatoria por abandono de un RFE', 'Check an abandonment denial after an RFE'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), (b)(13)(i), (b)(15), 103.5(a), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3', w: ['El máximo de 12 semanas no aplica a un RFE de I-539, I-601A o N-400.', 'The 12-week maximum does not apply to an RFE on Form I-539, I-601A or N-400.'] },
+  'uscis-abandono': { G: 0, a: 1, r: 'uscis', n: 12, u: 'weeks', e: 'rfe', t: ['Revisar una denegatoria por abandono de un RFE', 'Check an abandonment denial after an RFE'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), (b)(13)(i), (b)(15), 103.5(a)(1)(i), (a)(2), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3', w: ['El máximo de 12 semanas no aplica a un RFE de I-539, I-601A o N-400.', 'The 12-week maximum does not apply to an RFE on Form I-539, I-601A or N-400.'] },
   'eoir-bia-appeal': { G: 1, r: 'eoir', n: 30, u: 'days', e: 'ij', t: ['Apelación a la BIA, EOIR-26 (30 días)', 'Appeal to the BIA, EOIR-26 (30 days)'], c: '8 C.F.R. § 1003.38(b)' },
   'eoir-mtr-ij': { G: 1, r: 'eoir', n: 90, u: 'days', e: 'ij', t: ['Moción para reabrir ante el juez (90 días)', 'Motion to reopen before the judge (90 days)'], c: '8 U.S.C. § 1229a(c)(7)(C)(i); 8 C.F.R. § 1003.23(b)(1)', o: ['Hay excepciones a este plazo. Verifique si alguna aplica.', 'There are exceptions to this deadline. Check whether one applies.'] },
   'eoir-mtc-ij': { G: 1, r: 'eoir', n: 30, u: 'days', e: 'ij', t: ['Moción para reconsiderar ante el juez (30 días)', 'Motion to reconsider before the judge (30 days)'], c: '8 U.S.C. § 1229a(c)(6)(B); 8 C.F.R. § 1003.23(b)(1)' },
@@ -318,7 +325,7 @@ const T = {
   svcq: ['¿Cómo se notificó?', 'How was it served?'], filq: ['¿Cómo va a presentar?', 'How will you file?'], stq: ['¿Dónde está el tribunal?', 'Where is the court?'],
   f1: ['Herramienta de apoyo.', 'Calculation aid.'], f2: ['Confirme cada fecha con el aviso, la orden o la regla vigente. Usar esta página no constituye asesoría legal ni crea una relación abogado-cliente.', 'Confirm every date against the notice, the order or the current rule. Using this page is not legal advice and does not create an attorney-client relationship.'],
   f3: ['El cálculo se hace en su navegador. Las fechas que entra no se guardan ni se envían.', 'The calculation runs in your browser. The dates you enter are not saved or sent.'],
-  f4: ['Reglas revisadas el 18 de diciembre de 2026.', 'Rules reviewed December 18, 2026.'],
+  f4: ['Reglas revisadas el 22 de diciembre de 2026.', 'Rules reviewed December 22, 2026.'],
   vacio: ['Escoja el trámite y la fecha. El plazo saldrá aquí.', 'Choose the filing and the date. The deadline will appear here.'],
   norecibo: ['No use la fecha en que lo recibió: daría un plazo más tarde que el real.', 'Do not use the date you received it: that would give a deadline later than the real one.'],
   impq: ['¿Qué fecha límite dice el aviso?', 'What deadline does the notice give?'], imph: ['En la carta aparece como "must be received by". Si no la tiene a mano, deje este campo en blanco.', 'The letter says "must be received by". If you do not have it, leave this blank.'],
@@ -359,7 +366,7 @@ const OPC = {
   st: [['', ['Otro lugar', 'Elsewhere']], ['PR', ['Puerto Rico', 'Puerto Rico']], ['IL', ['Illinois', 'Illinois']]],
   svc: [['mail', ['Por correo', 'By mail']], ['carrier', ['Por mensajería privada', 'By private carrier']], ['email', ['Electrónicamente', 'Electronically']], ['none', ['En persona', 'In person']]]
 };
-const val = { dir: 'after', roll: 'none', fil: null, st: '', svc: null }, REV = { general: M.mk(2026, 12, 18), eoir: M.mk(2026, 12, 18) };
+const val = { dir: 'after', roll: 'none', fil: null, st: '', svc: null }, REV = { general: M.mk(2026, 12, 22), eoir: M.mk(2026, 12, 22) };
 const SV = { uscis: ['mail', 'email', 'none'], illinois: ['mail', 'carrier', 'email', 'none'], pr: ['mail', 'email', 'none'], frcp: ['mail', 'email', 'none'], frap: ['mail', 'email', 'none'] };
 const seg = (id, keys) => { $(id).innerHTML = OPC[id].filter(o => !keys || keys.includes(o[0])).map(([v, x]) => `<label><input type="radio" name="${id}" value="${v}"${val[id] === v ? ' checked' : ''}><span>${L(x)}</span></label>`).join(''); };
 const keep = (el, html) => { const v = el.value; el.innerHTML = html; if (v) el.value = v; };
@@ -408,7 +415,7 @@ const PASO = {
   ilcarrier: s => [`La notificación por mensajería se completa al tercer día laborable del tribunal: ${F(s.d)}.`, `Service by carrier is complete on the third court day: ${F(s.d)}.`],
   cierre: s => [`${F(s.d)}: cierre total del Poder Judicial. El plazo pasa al día laborable ${s.s > 0 ? 'siguiente' : 'anterior'}.`, `${F(s.d)}: full court closure. The deadline moves to the ${s.s > 0 ? 'next' : 'previous'} working day.`],
   prmail: s => [`Por notificarse por correo, el plazo sube a ${s.n} días.`, `Service by mail extends the period to ${s.n} days.`],
-  prshort: s => [`${U(s.n, 'days')}, sin contar sábados, domingos, feriados ni cierres totales porque el término es menor de 7 días: ${F(s.d)}.`, `${U(s.n, 'days')}, skipping Saturdays, Sundays, holidays and full court closures because the period is under 7 days: ${F(s.d)}.`]
+  prshort: s => [`${U(s.n, 'days')}, sin contar sábados, domingos ni feriados legales porque el término es menor de 7 días: ${F(s.d)}.`, `${U(s.n, 'days')}, skipping Saturdays, Sundays and legal holidays because the period is under 7 days: ${F(s.d)}.`]
 };
 const AV = {
   uscisrec: () => ['Cuenta la fecha en que USCIS lo recibe. No basta con haberlo enviado.', 'What counts is when USCIS receives it. Mailing it is not enough.'],
@@ -420,12 +427,16 @@ const AV = {
   direccion: () => ['Cuenta el día en que USCIS lo recibe, en la dirección exacta del coversheet. No basta con haberlo enviado.', 'What counts is the day USCIS receives it, at the exact address on the coversheet. Mailing it is not enough.'],
   eoirrec: () => ['Cuenta la fecha en que la corte o la BIA lo recibe, no la del envío. No se añaden 3 días por correo.', 'What counts is when the court or the BIA receives it, not when it is sent. No 3 days are added for mail.'],
   eoirback: () => ['El plazo cayó en un día no laborable. El manual lo mueve al siguiente, más cerca de la audiencia; aquí se muestra primero el anterior, que es el más seguro.', 'The period ended on a non-business day. The manual moves it to the next one, closer to the hearing; this shows the previous one first because it is safer.'],
-  stateHol: w => [`La fecha coincide con un feriado local (${nom(w.name)}). Confirme con la secretaría antes de usar la extensión.`, `The date is a local holiday (${nom(w.name)}). Confirm with the clerk before relying on the extension.`],
+  stateHol: w => w.state === 'IL' && w.name === 'fri'
+    ? [`La fecha coincide con el Día después de Acción de Gracias. No figura como feriado estatutario fijo en 205 ILCS 630/17 ni 5 ILCS 490 (solo en la orden judicial M.R. 5272 y el calendario estatal de CMS); confirme con la secretaría federal si hubo cierre (FRCP 6(a)(3)) antes de usar la extensión.`, `The date falls on the Day after Thanksgiving. It is not a fixed statutory holiday in 205 ILCS 630/17 or 5 ILCS 490 (court order M.R. 5272 and CMS schedule only); confirm a federal clerk closure order (FRCP 6(a)(3)) before relying on the extension.`]
+    : [`La fecha coincide con un feriado local (${nom(w.name)}). Confirme con la secretaría antes de usar la extensión.`, `The date is a local holiday (${nom(w.name)}). Confirm with the clerk before relying on the extension.`],
   back: () => ['La regla no dice hacia dónde mover un plazo que se cuenta hacia atrás. Aquí se usa la fecha más temprana.', 'The rule does not say which way a backward period moves. This uses the earlier date.'],
   ilwatch: w => [`Es un feriado que aparece en una ley, pero no en la orden del Tribunal Supremo de Illinois (${nom(w.name)}). Trate esta fecha como el vencimiento.`, `This is a statutory holiday that is not in the Illinois Supreme Court order (${nom(w.name)}). Treat this date as the deadline.`],
   illocal: () => ['Cada circuito, incluido Cook County, puede tener cierres adicionales. Verifique su calendario.', 'Each circuit, including Cook County, may have additional closures. Check its calendar.'],
   ilproj: () => ['Solo están incorporados los calendarios oficiales de Illinois de 2026 y 2027. Los demás años son proyecciones.', 'Only the official 2026 and 2027 Illinois calendars are built in. Other years are projections.'],
   cierre: w => w.s < 0 ? ['El plazo vencía en un cierre total del Poder Judicial y se movió al día laborable anterior por cautela (2026 TSPR 6).', 'The deadline fell on a full court closure and moved to the previous working day for safety (2026 TSPR 6).'] : ['El plazo vencía en un cierre total del Poder Judicial y pasó al próximo día laborable por resolución del Tribunal Supremo, 2026 TSPR 6.', 'The deadline fell on a full court closure and moved to the next working day under a Supreme Court resolution, 2026 TSPR 6.'],
+  prcierrint: w => [`Un cierre total del Poder Judicial (${w.fechas.map(d => F(d, 'es')).join(', ')}) cayó en un día intermedio del término menor de 7 días y no se excluyó por cautela: 2026 TSPR 6 ordena extender los términos que «venza[n]» en esas fechas.`, `A full court closure (${w.fechas.map(d => F(d, 'en')).join(', ')}) fell on an intermediate day of the period under 7 days and was not excluded for safety: 2026 TSPR 6 extends terms that expire on those dates.`],
+  prshortmail: w => [`Término menor de 7 días notificado por correo: se contaron primero los días laborables (R. 68.1) y luego 3 días calendario (R. 68.3). Sin precedente expreso del TSPR en fuentes abiertas; si se cuentan ${w.n} días corridos en un paso, vence el ${F(w.d, 'es')} (fecha prudente).`, `Period under 7 days served by mail: counted in two steps (R. 68.1 business days + 3 calendar days under R. 68.3). No express PR Supreme Court opinion verified in open sources; counting ${w.n} calendar days in one step gives ${F(w.d, 'en')} (safer date).`],
   prgov: () => ['El gobernador puede decretar feriados adicionales. Verifique si hubo alguno.', 'The governor may declare additional holidays. Check whether one applies.'],
   ilabre: () => ['Un circuito puede abrir en un feriado de la lista oficial. Use la fecha prudente.', 'A circuit may open on a listed holiday. Use the safer date.'],
   observado: () => ['El plazo se movió por un feriado cuyo efecto en este cómputo puede discutirse. Use la fecha prudente.', 'The deadline moved because of a holiday whose effect on this count can be disputed. Use the safer date.'],
@@ -499,7 +510,8 @@ function abandono(p) {
   const mo = neg === null ? null : ['none', 'mail'].map(service => M.compute({ rule: 'uscis', start: neg, n: 30, unit: 'days', service, filing: 'paper', cierres: [...cierres] }));
   const mb = mo && [[t('m30'), mo[0].early ?? mo[0].deadline], [t('m33'), mo[1].early ?? mo[1].deadline]], venc = mb && hoy() > mb[1][1];
   const preGuia = (ext && imp < M.mk(2026, 10, 23)) || (den !== null && rec > den && rec <= limD && den < M.mk(2026, 10, 23));
-  const av = [['Una denegatoria solo por abandono no se apela. Admite una moción para reabrir.', 'A denial based only on abandonment cannot be appealed. It allows a motion to reopen.'],
+  const av = [['Una denegatoria solo por abandono no se apela. Admite una moción para reabrir (8 C.F.R. § 103.2(b)(15)).', 'A denial based only on abandonment cannot be appealed. It allows a motion to reopen (8 C.F.R. § 103.2(b)(15)).'],
+    ['La moción para reabrir por abandono requiere prueba documental bajo 8 C.F.R. § 103.5(a)(2)(i)-(iii): (i) la evidencia solicitada no era material; (ii) la evidencia inicial ya se presentó o el requerimiento se cumplió a tiempo; o (iii) el aviso se envió a una dirección incorrecta o sin usar un cambio de dirección o representación notificado por escrito antes del envío.', 'A motion to reopen an abandonment denial requires documentary proof under 8 C.F.R. § 103.5(a)(2)(i)-(iii): (i) the requested evidence was not material; (ii) required initial evidence was submitted or the request was timely complied with; or (iii) the notice was sent to an incorrect address or failed to use a written change of address or representation filed before issuance.'],
     ...(preGuia ? [AV.uscisold({ dos: false })] : []),
     ...(venc ? [['El plazo de la moción ya pasó. USCIS puede excusar la tardanza si fue razonable y estuvo fuera del control de la persona.', 'The motion deadline has passed. USCIS may excuse the delay if it was reasonable and beyond the person\'s control.']] : []),
     ['El tracking debe mostrar la dirección exacta del coversheet. Guarde también prueba de lo que envió.', 'Tracking must show the exact address on the coversheet. Keep proof of what was sent as well.'],
