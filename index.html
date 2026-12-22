@@ -19,7 +19,8 @@
 body{font:400 16px/1.55 Figtree,-apple-system,sans-serif;color:var(--ink);background:var(--cream)}
 header,main,footer{width:100%;max-width:1120px;margin:auto;padding-inline:clamp(20px,4vw,40px)}
 header{display:flex;align-items:center;justify-content:flex-end;padding-block:20px}
-.lang button{font:500 14px/1 Figtree,sans-serif;min-width:44px;min-height:44px;background:none;border:0;color:var(--muted);cursor:pointer}
+.lang{display:flex;gap:8px}
+.lang button{font:500 14px/1 Figtree,sans-serif;min-width:44px;min-height:44px;padding-inline:6px;background:none;border:0;color:var(--muted);cursor:pointer}
 .lang button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:7px}
 h1{font:400 clamp(32px,4.6vw,50px)/1.15 Marcellus,serif;padding-block:clamp(12px,3vw,32px) clamp(24px,3.4vw,40px);text-wrap:balance}
 .grid{display:grid;gap:28px;align-items:start}
@@ -85,7 +86,7 @@ footer strong{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
-<header><div class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-l="es" aria-label="Español">ES</button><button type="button" data-l="en" aria-label="English">EN</button></div></header>
+<header><div class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-l="es">Español</button><button type="button" data-l="en">English</button></div></header>
 <main>
 <h1 data-t="titulo"></h1>
 <div class="grid">
