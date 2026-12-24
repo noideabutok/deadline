@@ -99,6 +99,7 @@ footer strong{color:var(--ink);font-weight:600}
 <fieldset><legend data-t="contar"></legend><div class="seg" id="dir"></div></fieldset>
 <fieldset id="rollF"><legend data-t="rollq"></legend><div class="seg" id="roll"></div></fieldset>
 </div></div>
+<fieldset id="rfePF" hidden><legend data-t="rfepq"></legend><div class="seg" id="rfep"></div></fieldset>
 <div id="impF"><label for="imp" data-t="impq"></label><input id="imp" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="impH"><p class="hint" id="impH" style="margin:8px 0 0" data-t="imph"></p></div>
 <div><label for="fe" id="feL"></label><input id="fe" type="date" min="2000-01-01" max="2099-12-31" required aria-describedby="feH"><p class="nota" id="feH" data-t="norecibo"></p></div>
 <fieldset id="svcF"><legend id="svcL"></legend><div class="seg" id="svc"></div></fieldset>
@@ -108,6 +109,7 @@ footer strong{color:var(--ink);font-weight:600}
 <div id="negF"><label for="neg" data-t="negq"></label><input id="neg" type="date" min="2000-01-01" max="2099-12-31"></div>
 <fieldset id="stF"><legend data-t="stq"></legend><div class="seg" id="st"></div></fieldset>
 <label class="chk" id="cutF"><input type="checkbox" id="cut"><span data-t="cutq"></span></label>
+<div id="ageF" hidden><label for="age" data-t="ageq"></label><input id="age" type="date" min="2000-01-01" max="2099-12-31" aria-describedby="ageH"><p class="hint" id="ageH" style="margin:8px 0 0" data-t="ageh"></p></div>
 <label class="chk" id="gobF"><input type="checkbox" id="gob"><span id="gobT"></span></label>
 <details><summary data-t="cierres"></summary><p class="hint" data-t="cierresh"></p><div class="add"><input type="date" id="ci" min="2000-01-01" max="2099-12-31"><button type="button" class="btn alt" id="ciA" data-t="anadir"></button></div><ul id="ciL" class="chips"></ul></details>
 </form>
@@ -284,13 +286,13 @@ const EV = {
   orden: ['Fecha de la orden final de remoción', 'Date of the final removal order'], reg: ['Fecha de registro de la sentencia', 'Date judgment was entered'], emp: ['Fecha del emplazamiento', 'Date of service of summons'],
   arch: ['Archivo en autos de la notificación', 'Date notice was filed in the record'], not: ['Fecha de la notificación', 'Date of service'], any: ['Fecha que inicia el conteo', 'Date that starts the count'] };
 const TRAMITES = {
-  'uscis-rfe': { G: 0, r: 'uscis', n: 12, u: 'weeks', e: 'aviso', w: ['No use esta opción para un RFE de I-539, I-601A o N-400: esos tienen 30 días. Tampoco para asilo ni refugio.', 'Do not use this for an RFE on Form I-539, I-601A or N-400: those have 30 days. Not for asylum or refugee cases either.'], t: ['Respuesta a un RFE, la mayoría de los formularios (máximo 12 semanas)', 'Response to an RFE, most forms (12-week maximum)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3' },
-  'uscis-rfe-30': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un RFE de I-539, I-601A o N-400 (30 días)', 'Response to an RFE on Form I-539, I-601A or N-400 (30 days)'], c: '1 USCIS Policy Manual pt. E, ch. 6, § F.3; 8 C.F.R. §§ 103.8(b), 335.7' },
+  'uscis-rfe': { G: 0, r: 'uscis', n: 12, u: 'weeks', e: 'aviso', w: ['12 semanas es solo el máximo: USCIS puede dar un plazo menor (p. ej., 30 días o menos) en cualquier formulario por discreción del oficial, expedite o age-out próximo. Para I-539, I-601A, N-400 o un RFE de 30 días, use la opción de 30 días. No aplica a asilo ni refugio.', 'Twelve weeks is only the maximum: USCIS may set a shorter period (for example, 30 days or less) on any form in its discretion, in expedited cases or when an age-out is approaching. For Form I-539, I-601A, N-400 or a 30-day RFE, use the 30-day option. Does not apply to asylum or refugee cases.'], t: ['Respuesta a un RFE, la mayoría de los formularios (máximo 12 semanas; puede ser menor)', 'Response to an RFE, most forms (12-week maximum; may be shorter)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3' },
+  'uscis-rfe-30': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un RFE de 30 días (I-539, I-601A, N-400 u otro RFE acortado)', 'Response to a 30-day RFE (Form I-539, I-601A, N-400 or other shortened RFE)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b), 335.7; 1 USCIS Policy Manual pt. E, ch. 6, § F.3' },
   'uscis-noid': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'aviso', t: ['Respuesta a un NOID (máximo 30 días)', 'Response to a NOID (30-day maximum)'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), 103.8(b)' },
   'uscis-i290b-appeal': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Apelación I-290B (30 días)', 'Form I-290B appeal (30 days)'], c: '8 C.F.R. §§ 1.2, 103.3(a)(2)(i), 103.8(b)', w: ['Si USCIS revocó una petición de inmigrante ya aprobada, el plazo es de 15 días. Escoja esa opción.', 'If USCIS revoked an approved immigrant petition, the period is 15 days. Choose that option.'], o: ['La apelación de un I-130 va a la BIA con el formulario EOIR-29, no con el I-290B.', 'An I-130 appeal goes to the BIA on Form EOIR-29, not Form I-290B.'] },
   'uscis-i290b-revocation': { G: 0, r: 'uscis', n: 15, u: 'days', e: 'dec', t: ['Apelación de la revocación de una petición de inmigrante (15 días)', 'Appeal of the revocation of an immigrant petition (15 days)'], c: '8 C.F.R. §§ 1.2, 103.8(b), 205.2(d)' },
   'uscis-i290b-motion': { G: 0, r: 'uscis', n: 30, u: 'days', e: 'dec', t: ['Moción I-290B para reabrir o reconsiderar (30 días)', 'Form I-290B motion to reopen or reconsider (30 days)'], c: '8 C.F.R. §§ 1.2, 103.5(a)(1)(i), 103.8(b)' },
-  'uscis-abandono': { G: 0, a: 1, r: 'uscis', n: 12, u: 'weeks', e: 'rfe', t: ['Revisar una denegatoria por abandono de un RFE', 'Check an abandonment denial after an RFE'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), (b)(13)(i), (b)(15), 103.5(a)(1)(i), (a)(2), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3', w: ['El máximo de 12 semanas no aplica a un RFE de I-539, I-601A o N-400.', 'The 12-week maximum does not apply to an RFE on Form I-539, I-601A or N-400.'] },
+  'uscis-abandono': { G: 0, a: 1, r: 'uscis', n: 12, u: 'weeks', e: 'rfe', t: ['Revisar una denegatoria por abandono de un RFE', 'Check an abandonment denial after an RFE'], c: '8 C.F.R. §§ 1.2, 103.2(b)(8)(iv), (b)(13)(i), (b)(15), 103.5(a)(1)(i), (a)(2), 103.8(b); 1 USCIS Policy Manual pt. E, ch. 6, § F.3', w: ['Seleccione arriba si el RFE original era de 12 semanas o de 30 días (I-539, I-601A, N-400 o un RFE acortado).', 'Select above whether the original RFE used 12 weeks or 30 days (Form I-539, I-601A, N-400 or a shortened RFE).'] },
   'eoir-bia-appeal': { G: 1, r: 'eoir', n: 30, u: 'days', e: 'ij', t: ['Apelación a la BIA, EOIR-26 (30 días)', 'Appeal to the BIA, EOIR-26 (30 days)'], c: '8 C.F.R. § 1003.38(b)' },
   'eoir-mtr-ij': { G: 1, r: 'eoir', n: 90, u: 'days', e: 'ij', t: ['Moción para reabrir ante el juez (90 días)', 'Motion to reopen before the judge (90 days)'], c: '8 U.S.C. § 1229a(c)(7)(C)(i); 8 C.F.R. § 1003.23(b)(1)', o: ['Hay excepciones a este plazo. Verifique si alguna aplica.', 'There are exceptions to this deadline. Check whether one applies.'] },
   'eoir-mtc-ij': { G: 1, r: 'eoir', n: 30, u: 'days', e: 'ij', t: ['Moción para reconsiderar ante el juez (30 días)', 'Motion to reconsider before the judge (30 days)'], c: '8 U.S.C. § 1229a(c)(6)(B); 8 C.F.R. § 1003.23(b)(1)' },
@@ -322,7 +324,12 @@ const T = {
   svcq: ['¿Cómo se notificó?', 'How was it served?'], filq: ['¿Cómo va a presentar?', 'How will you file?'], stq: ['¿Dónde está el tribunal?', 'Where is the court?'],
   f1: ['Herramienta de apoyo.', 'Calculation aid.'], f2: ['Confirme cada fecha con el aviso, la orden o la regla vigente. Usar esta página no constituye asesoría legal ni crea una relación abogado-cliente.', 'Confirm every date against the notice, the order or the current rule. Using this page is not legal advice and does not create an attorney-client relationship.'],
   f3: ['El cálculo se hace en su navegador. Las fechas que entra no se guardan ni se envían.', 'The calculation runs in your browser. The dates you enter are not saved or sent.'],
-  f4: ['Reglas revisadas el 22 de diciembre de 2026.', 'Rules reviewed December 22, 2026.'],
+  f4: ['Reglas revisadas el 22 de diciembre de 2026 (RFE acortados y age-out de USCIS verificados el 24 de diciembre de 2026).', 'Rules reviewed December 22, 2026 (USCIS shortened RFEs and age-out cutoffs verified December 24, 2026).'],
+  rfepq: ['Plazo máximo del RFE original', 'Maximum period of the original RFE'],
+  ageq: ['Fecha tope por edad o elegibilidad, opcional (ej. age-out / 21 años)', 'Age-out or eligibility cutoff date, optional (e.g., turning 21)'],
+  ageh: ['Si un solicitante cumple 21 años o pierde elegibilidad en una fecha fija, escríbala aquí para compararla con el plazo. No se extiende por fin de semana ni feriado.', 'If an applicant turns 21 or loses eligibility on a fixed date, enter it here to compare against the deadline. It does not extend for weekends or holidays.'],
+  agebox: ['Fecha tope de elegibilidad (age-out)', 'Eligibility cutoff (age-out)'],
+  agelast: ['Último día laborable previo (sin extensión)', 'Last business day before cutoff (no extension)'],
   vacio: ['Escoja el trámite y la fecha. El plazo saldrá aquí.', 'Choose the filing and the date. The deadline will appear here.'],
   norecibo: ['No use la fecha en que lo recibió: daría un plazo más tarde que el real.', 'Do not use the date you received it: that would give a deadline later than the real one.'],
   impq: ['¿Qué fecha límite dice el aviso?', 'What deadline does the notice give?'], imph: ['En la carta aparece como "must be received by". Si no la tiene a mano, deje este campo en blanco.', 'The letter says "must be received by". If you do not have it, leave this blank.'],
@@ -361,9 +368,10 @@ const OPC = {
   roll: [['none', ['No mover', 'Do not move']], ['after', ['Día laborable siguiente', 'Next business day']], ['before', ['Día laborable anterior', 'Previous business day']]],
   fil: [['paper', ['En papel', 'On paper']], ['online', ['En línea', 'Online']]],
   st: [['', ['Otro lugar', 'Elsewhere']], ['PR', ['Puerto Rico', 'Puerto Rico']], ['IL', ['Illinois', 'Illinois']]],
-  svc: [['mail', ['Por correo', 'By mail']], ['carrier', ['Por mensajería privada', 'By private carrier']], ['email', ['Electrónicamente', 'Electronically']], ['none', ['En persona', 'In person']]]
+  svc: [['mail', ['Por correo', 'By mail']], ['carrier', ['Por mensajería privada', 'By private carrier']], ['email', ['Electrónicamente', 'Electronically']], ['none', ['En persona', 'In person']]],
+  rfep: [['12w', ['12 semanas (general)', '12 weeks (general)']], ['30d', ['30 días (I-539, I-601A, N-400 o acortado)', '30 days (I-539, I-601A, N-400 or shortened)']]]
 };
-const val = { dir: 'after', roll: 'none', fil: null, st: '', svc: null }, REV = { general: M.mk(2026, 12, 22), eoir: M.mk(2026, 12, 22) };
+const val = { dir: 'after', roll: 'none', fil: null, st: '', svc: null, rfep: '12w' }, REV = { general: M.mk(2026, 12, 22), eoir: M.mk(2026, 12, 22) };
 const SV = { uscis: ['mail', 'email', 'none'], illinois: ['mail', 'carrier', 'email', 'none'], pr: ['mail', 'email', 'none'], frcp: ['mail', 'email', 'none'], frap: ['mail', 'email', 'none'] };
 const seg = (id, keys) => { $(id).innerHTML = OPC[id].filter(o => !keys || keys.includes(o[0])).map(([v, x]) => `<label><input type="radio" name="${id}" value="${v}"${val[id] === v ? ' checked' : ''}><span>${L(x)}</span></label>`).join(''); };
 const keep = (el, html) => { const v = el.value; el.innerHTML = html; if (v) el.value = v; };
@@ -392,12 +400,12 @@ function forma() {
   $('otro').hidden = !otro;
   if (r === 'business') $('u').value = 'days';
   keep($('u'), Object.keys(UN).filter(u => r !== 'business' || u === 'days').map(u => `<option value="${u}">${L(UN[u])[1]}</option>`).join(''));
-  const ab = !!(p && p.a); ['rec', 'den', 'neg'].forEach(k => { $(k + 'F').hidden = !ab; }); $('svcL').textContent = t(ab ? 'svcr' : 'svcq'); document.querySelector('#impF label').textContent = t(ab ? 'impr' : 'impq'); $('impH').textContent = t(ab ? 'imphr' : 'imph');
+  const ab = !!(p && p.a); ['rec', 'den', 'neg'].forEach(k => { $(k + 'F').hidden = !ab; }); $('rfePF').hidden = !ab; $('svcL').textContent = t(ab ? 'svcr' : 'svcq'); document.querySelector('#impF label').textContent = t(ab ? 'impr' : 'impq'); $('impH').textContent = t(ab ? 'imphr' : 'imph');
   $('feL').textContent = L(EV[p ? p.e : 'any']);
-  $('svcF').hidden = !svc; $('impF').hidden = !(p && ['aviso', 'rfe'].includes(p.e)); $('filF').hidden = ab || r !== 'uscis' || (!$('impF').hidden && M.parse($('imp').value) !== null) || dir !== 'after' || !['days', 'weeks'].includes(p ? p.u : $('u').value); $('stF').hidden = !['frcp', 'frap'].includes(r) || dir !== 'after' || $('tr').value === 'pfr-circuit'; $('rollF').hidden = r !== 'calendar'; $('feH').hidden = r !== 'uscis' || dir !== 'after'; $('cutF').hidden = $('filF').hidden; $('gobF').hidden = !(p && p.g);
+  $('svcF').hidden = !svc; $('impF').hidden = !(p && ['aviso', 'rfe'].includes(p.e)); $('filF').hidden = ab || r !== 'uscis' || (!$('impF').hidden && M.parse($('imp').value) !== null) || dir !== 'after' || !['days', 'weeks'].includes(p ? p.u : $('u').value); $('stF').hidden = !['frcp', 'frap'].includes(r) || dir !== 'after' || $('tr').value === 'pfr-circuit'; $('rollF').hidden = r !== 'calendar'; $('feH').hidden = r !== 'uscis' || dir !== 'after'; $('cutF').hidden = $('filF').hidden; $('ageF').hidden = ab || r !== 'uscis'; $('gobF').hidden = !(p && p.g);
   if (svc && !SV[r].includes(val.svc)) val.svc = null;
   if (p && p.g) $('gobT').textContent = (p.r === 'pr' ? ['El gobierno de Puerto Rico, un municipio o sus funcionarios son parte. No marque esto por una corporación pública', 'The Puerto Rico government, a municipality or their officers are a party. Do not check this for a public corporation'] : ['Estados Unidos, una agencia federal o ciertos funcionarios federales son parte', 'The United States, a federal agency or certain federal officers are a party'])[l === 'es' ? 0 : 1] + ` (${U(p.g, p.u)})`;
-  ['dir', 'roll', 'fil', 'st'].forEach(k => seg(k)); seg('svc', SV[r]);
+  ['dir', 'roll', 'fil', 'st', 'rfep'].forEach(k => seg(k)); seg('svc', SV[r]);
   calcula();
 }
 const PASO = {
@@ -453,21 +461,59 @@ const lista2 = (h, a) => a.length ? `<section><h2>${t(h)}</h2><ul>${a.map(x => `
 const copiaB = b => b.map(([a, d]) => `${a}: ${F(d, 'es')} / ${F(d, 'en')}`);
 const boton = () => `<div class="acts"><button type="button" class="btn" id="cp">${t('copiar')}</button></div>`;
 
-function soloAviso(p, imp, pide) {
-  const seg = M.previo(imp, [...cierres]), b = [[t('segun'), imp], ...(seg < imp ? [[t('prud'), seg]] : [])], av = ['sinsumar', 'direccion'].map(k => L(AV[k]())), falta = t(pide === 'falta' ? 'falta' : 'completa');
-  $('res').innerHTML = bloques(b) + cuenta(imp) + `<div class="comp"><h2>${t('compara')}</h2><p>${falta}</p></div>` + lista2('ojo', av) + boton();
-  copia = [L(p.t), ...copiaB(b), '', `${t('ojo')}:`, ...av.map(a => `- ${a}`), '', `${t('f1')} ${t('f2')}`].join('\n');
+function evalCutoff(target, cut) {
+  const gap = cut - target, lastBiz = M.previo(cut - 1, [...cierres]);
+  let level, msg;
+  if (gap <= 0) {
+    level = 'critical';
+    const relEs = gap === 0 ? 'el mismo día que' : `${U(-gap, 'days')} después de`, relEn = gap === 0 ? 'on the same day as' : `${U(-gap, 'days')} after`;
+    msg = L([`Alerta de elegibilidad / age-out: el vencimiento (${F(target, 'es')}) cae ${relEs} la fecha tope (${F(cut, 'es')}). Esperar al vencimiento llega tarde. Las fechas tope sustantivas (como cumplir 21 años) no se extienden por fin de semana ni feriado (1 USCIS-PM B.6(E)(2); PA-2026-15). En peticiones sin congelamiento de edad —como Form I-929 (8 C.F.R. § 245.24(g)(2))— la relación debe continuar hasta la adjudicación del ajuste o emisión de la visa: presente mucho antes y evalúe solicitar trámite acelerado (expedite).`,
+      `Eligibility / age-out alert: the deadline (${F(target, 'en')}) falls ${relEn} the cutoff date (${F(cut, 'en')}). Waiting for the deadline is too late. Substantive eligibility cutoffs (such as turning 21) do not extend for weekends or federal holidays (1 USCIS-PM B.6(E)(2); PA-2026-15). For petitions without age-out protection—such as Form I-929 (8 C.F.R. § 245.24(g)(2))—the relationship must continue through adjudication of adjustment or visa issuance: file well before the cutoff and evaluate an expedite request.`]);
+  } else if (gap <= 60) {
+    level = 'urgent';
+    msg = L([`Riesgo de age-out / elegibilidad: la fecha tope (${F(cut, 'es')}) cae solo ${U(gap, 'days')} después del vencimiento (${F(target, 'es')}). No espere al último día: en peticiones sin congelamiento de edad —como Form I-929 (8 C.F.R. § 245.24(g)(2))— USCIS no solo debe recibir la respuesta a tiempo, sino adjudicar antes del age-out (y la relación debe subsistir hasta el ajuste o emisión de la visa). Las fechas tope sustantivas no se extienden por fin de semana ni feriado (1 USCIS-PM B.6(E)(2)). Responda lo antes posible y evalúe un expedite.`,
+      `Age-out / eligibility risk: the cutoff date (${F(cut, 'en')}) falls only ${U(gap, 'days')} after the deadline (${F(target, 'en')}). Do not wait until the due date: for petitions without age-out protection—such as Form I-929 (8 C.F.R. § 245.24(g)(2))—USCIS must not only receive the response on time but adjudicate before age-out (and the relationship must continue through adjustment or visa issuance). Substantive eligibility cutoffs do not extend for weekends or holidays (1 USCIS-PM B.6(E)(2)). Respond as early as possible and evaluate an expedite request.`]);
+  } else {
+    level = 'info';
+    msg = L([`La fecha tope de elegibilidad (${F(cut, 'es')}) cae ${U(gap, 'days')} después del vencimiento (${F(target, 'es')}). Las fechas tope sustantivas no se extienden por fin de semana ni feriado (1 USCIS-PM B.6(E)(2)). Considere el tiempo de adjudicación en peticiones sin congelamiento de edad (p. ej., Form I-929, 8 C.F.R. § 245.24(g)(2)).`,
+      `The eligibility cutoff (${F(cut, 'en')}) falls ${U(gap, 'days')} after the deadline (${F(target, 'en')}). Substantive eligibility cutoffs do not extend for weekends or federal holidays (1 USCIS-PM B.6(E)(2)). Factor in adjudication time for petitions without age-out protection (for example, Form I-929, 8 C.F.R. § 245.24(g)(2)).`]);
+  }
+  return { cut, lastBiz, gap, level, msg, cite: '1 USCIS Policy Manual pt. B, ch. 6, § E.2 (PA-2026-15); cf. 8 C.F.R. § 245.24(g)(2) (Form I-929)',
+    box: [t('agebox'), `${F(cut)} (${t('agelast')}: ${F(lastBiz)})`] };
 }
 
-function comprueba(x, imp, id) {
+function soloAviso(p, imp, pide, ageCut) {
+  const seg = M.previo(imp, [...cierres]), b = [[t('segun'), imp], ...(seg < imp ? [[t('prud'), seg]] : [])], av = ['sinsumar', 'direccion'].map(k => L(AV[k]())), falta = t(pide === 'falta' ? 'falta' : 'completa');
+  const ci = ageCut !== null ? evalCutoff(imp, ageCut) : null;
+  const alto = ci && ci.level !== 'info' ? [ci.msg] : [];
+  if (ci && ci.level === 'info') av.unshift(ci.msg);
+  $('res').innerHTML = alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + bloques(b) + cuenta(imp) + (ci ? `<p class="caja"><b>${esc(ci.box[0])}</b>${esc(ci.box[1])}</p>` : '') + `<div class="comp"><h2>${t('compara')}</h2><p>${falta}</p></div>` + lista2('ojo', av) + (ci ? `<section><h2>${t('base')}</h2><p>${esc(p.c + '; ' + ci.cite)}</p></section>` : '') + boton();
+  copia = [L(p.t), ...copiaB(b), ...(ci ? [`${ci.box[0]}: ${ci.box[1]}`] : []), '', `${t('ojo')}:`, ...[...alto, ...av].map(a => `- ${a}`), ...(ci ? ['', `${t('base')}: ${p.c}; ${ci.cite}`] : []), '', `${t('f1')} ${t('f2')}`].join('\n');
+}
+
+function comprueba(x, imp, id, svc) {
   const tope = imp === x.alt ? x.alt : x.deadline, dif = imp - tope, mas = dif > 0, menos = dif < 0;
-  const seg = menos ? M.previo(imp, [...cierres]) : x.safe ?? x.early ?? M.previo(tope, [...cierres]);
+  let seg = menos ? M.previo(imp, [...cierres]) : x.safe ?? x.early ?? M.previo(tope, [...cierres]);
+  let short30 = false, shortTxt = null;
+  if (menos && id === 'uscis-rfe') {
+    const r30 = M.compute({ rule: 'uscis', start: x.start, n: 30, unit: 'days', service: svc, filing: 'paper', cierres: [...cierres] });
+    if (imp === r30.deadline || imp === r30.alt) {
+      short30 = true;
+      const s30 = r30.safe ?? r30.early;
+      if (s30 !== null && s30 < seg) seg = s30;
+      const mEs = svc === 'mail' ? ' (+ 3 días por correo)' : '', mEn = svc === 'mail' ? ' (+ 3 days for mail)' : '';
+      const rEs = seg < imp ? ` El plazo de 30 días se corrió por fin de semana o feriado; fecha prudente: ${F(seg, 'es')}.` : '';
+      const rEn = seg < imp ? ` The 30-day period rolled over a weekend or holiday; safer date: ${F(seg, 'en')}.` : '';
+      shortTxt = L([`El aviso usa un plazo acortado de 30 días${mEs}, permitido bajo 8 C.F.R. § 103.2(b)(8)(iv) y 1 USCIS-PM E.6(F)(3) (común en casos de expedite, age-out o evidencia puntual). Use la fecha del aviso.${rEs}`,
+        `The notice uses a shortened 30-day RFE period${mEn}, permitted under 8 C.F.R. § 103.2(b)(8)(iv) and 1 USCIS-PM E.6(F)(3) (common in expedite, age-out or limited-evidence cases). Use the deadline in the notice.${rEn}`]);
+    }
+  }
   const cuanto = !dif ? L(['Ninguna', 'None']) : menos ? L([`${U(-dif, 'days')} menos que la regla`, `${U(-dif, 'days')} less than the rule`]) : L([`${U(dif, 'days')} más que la regla`, `${U(dif, 'days')} more than the rule`]);
-  const fin = [menos ? L(['Use la fecha del aviso. ' + (id === 'uscis-rfe' ? 'USCIS puede dar menos de 12 semanas.' : 'La regla fija un máximo y USCIS puede dar menos tiempo.'), 'Use the deadline in the notice. ' + (id === 'uscis-rfe' ? 'USCIS may give less than 12 weeks.' : 'The rule sets a maximum and USCIS may give less time.')])
+  const fin = [menos ? (shortTxt || L(['Use la fecha del aviso. ' + (id === 'uscis-rfe' ? 'USCIS puede dar menos de 12 semanas (p. ej., expedite, age-out o evidencia puntual).' : 'La regla fija un máximo y USCIS puede dar menos tiempo.'), 'Use the deadline in the notice. ' + (id === 'uscis-rfe' ? 'USCIS may give less than 12 weeks (for example, expedite, age-out or limited evidence).' : 'The rule sets a maximum and USCIS may give less time.')]))
     : mas ? L([`El aviso pasa del máximo. Presente a más tardar el ${F(seg)} y guarde copia del aviso y del sobre.`, `The notice goes past the maximum. File no later than ${F(seg)} and keep a copy of the notice and envelope.`])
     : L(['La fecha del aviso cuadra con la regla.', 'The deadline in the notice matches the rule.']),
     ...(dif ? [L(['Confirme la fecha de emisión en la carta. No use la fecha en que la recibió.', 'Confirm the issue date on the letter. Do not use the date you received it.'])] : [])];
-  return { mas, menos, seg, fin,
+  return { mas, menos, short30, seg, fin,
     bloques: [[t('segun'), imp], ...(seg < imp ? [[t(mas ? 'tarde' : 'prud'), seg]] : [])],
     html: `<div class="comp${dif ? ' dif' : ''}"><h2>${t('compara')}</h2><dl><dt>${t('impresa')}</dt><dd>${F(imp)}</dd><dt>${t('regla')}</dt><dd>${F(tope)}</dd><dt>${t('difer')}</dt><dd>${cuanto}</dd></dl>${(mas ? fin.slice(1) : fin).map(a => `<p>${a}</p>`).join('')}</div>`,
     texto: [`${t('compara')}:`, `${t('regla')}: ${F(tope)}`, `${t('difer')}: ${cuanto}`, ...fin, ''] };
@@ -483,7 +529,8 @@ function abandono(p) {
   if (rec > hoy()) return mal(['La fecha de recibo no puede estar en el futuro. Revísela.', 'The date received cannot be in the future. Check it.']);
   if (emi !== null && [imp, rec, den, neg].some(d => d !== null && d <= emi)) return mal(['Hay una fecha anterior o igual a la emisión del RFE. Revíselas.', 'One of the dates is on or before the issue date of the RFE. Check them.']);
   if (neg !== null && neg < rec) return mal(['La denegatoria es anterior al recibo de la respuesta. Revise las dos fechas.', 'The denial is dated before the response was received. Check both dates.']);
-  const regla = service => M.compute({ rule: 'uscis', start: emi, n: p.n, unit: p.u, service, filing: 'paper', cierres: [...cierres] });
+  const es30 = val.rfep === '30d', pN = es30 ? 30 : p.n, pU = es30 ? 'days' : p.u, pEs = es30 ? '30 días' : '12 semanas', pEn = es30 ? '30 days' : '12 weeks';
+  const regla = (service, n = pN, unit = pU) => M.compute({ rule: 'uscis', start: emi, n, unit, service, filing: 'paper', cierres: [...cierres] });
   const x = emi !== null && val.svc !== null ? regla(val.svc) : null, tope = x && (x.alt ?? x.deadline);
   const lim = M.siguiente(imp, [...cierres]), ext = rec > imp && rec <= lim, tarde = rec > lim, limD = den === null ? null : M.siguiente(den, [...cierres]), pasa = x && imp > tope, medio = !tarde && pasa && rec > tope;
   const titulo = tarde ? ['Llegó después de la fecha del RFE', 'Received after the RFE deadline'] : medio ? ['Llegó a tiempo según el RFE, pero después del máximo', 'On time under the RFE, but past the maximum'] : ext ? ['Llegó a tiempo, si la respuesta fue por correo', 'On time, if the response was mailed'] : ['Llegó a tiempo según el RFE', 'On time under the RFE'];
@@ -496,13 +543,14 @@ function abandono(p) {
     if (den !== imp && rec <= limD && !tarde) h.push(['La respuesta llegó a tiempo con cualquiera de las dos fechas.', 'The response was on time under either date.']);
   }
   if (x) {
-    h.push(imp === x.deadline || imp === x.alt ? ['La fecha del RFE cuadra con el máximo de la regla.', 'The RFE deadline matches the maximum under the rule.'] : imp < tope ? [`La fecha del RFE da ${di(imp, tope)} menos que el máximo. USCIS puede dar menos tiempo.`, `The RFE deadline gives ${di(imp, tope)} less than the maximum. USCIS may give less time.`] : [`La fecha del RFE pasa del máximo por ${di(imp, tope)}. El reglamento no permite más de 12 semanas.`, `The RFE deadline goes past the maximum by ${di(imp, tope)}. The regulation allows no more than 12 weeks.`]);
+    const r30 = !es30 ? regla(val.svc, 30, 'days') : null;
+    h.push(imp === x.deadline || imp === x.alt ? [`La fecha del RFE cuadra con el máximo de ${pEs} según la regla.`, `The RFE deadline matches the ${pEn} maximum under the rule.`] : imp < tope ? (r30 && (imp === r30.deadline || imp === r30.alt) ? [`La fecha del RFE da ${di(imp, tope)} menos que las 12 semanas y cuadra con un RFE acortado de 30 días (permitido bajo 8 C.F.R. § 103.2(b)(8)(iv) y PA-2026-05).`, `The RFE deadline gives ${di(imp, tope)} less than the 12-week maximum and matches a shortened 30-day RFE (permitted under 8 C.F.R. § 103.2(b)(8)(iv) and PA-2026-05).`] : [`La fecha del RFE da ${di(imp, tope)} menos que el máximo de ${pEs}. USCIS puede dar menos tiempo.`, `The RFE deadline gives ${di(imp, tope)} less than the ${pEn} maximum. USCIS may give less time.`]) : [`La fecha del RFE pasa del máximo de ${pEs} por ${di(imp, tope)}. Revise el plazo aplicable.`, `The RFE deadline goes past the ${pEn} maximum by ${di(imp, tope)}. Check the governing period.`]);
     if (tarde && rec <= tope) h.push(['Llegó dentro del máximo, pero la fecha del RFE es la que controla.', 'It arrived within the maximum, but the RFE deadline controls.']);
     if (den !== null && den !== imp) {
       const sinCorreo = regla('none');
-      h.push([x.deadline, x.alt].includes(den) ? ['La fecha de la denegatoria cuadra con el máximo de la regla.', 'The date in the denial matches the maximum under the rule.'] : val.svc === 'mail' && [sinCorreo.deadline, sinCorreo.alt, M.add(emi, p.n, p.u)].includes(den) ? ['La fecha de la denegatoria sale de contar 12 semanas sin los 3 días por correo.', 'The date in the denial is 12 weeks without the 3 days for mail.'] : den === M.add(emi, p.n, p.u) + (val.svc === 'mail' ? 3 : 0) ? ['La fecha de la denegatoria es el máximo sin moverlo por fin de semana o feriado.', 'The date in the denial is the maximum without moving it for a weekend or holiday.'] : [`La fecha de la denegatoria no cuadra con el máximo: son ${di(den, tope)} ${den < tope ? 'menos' : 'más'}.`, `The date in the denial does not match the maximum: it is ${di(den, tope)} ${den < tope ? 'less' : 'more'}.`]);
+      h.push([x.deadline, x.alt].includes(den) ? [`La fecha de la denegatoria cuadra con el máximo de ${pEs} de la regla.`, `The date in the denial matches the ${pEn} maximum under the rule.`] : val.svc === 'mail' && [sinCorreo.deadline, sinCorreo.alt, M.add(emi, pN, pU)].includes(den) ? [`La fecha de la denegatoria sale de contar ${pEs} sin los 3 días por correo.`, `The date in the denial is ${pEn} without the 3 days for mail.`] : den === M.add(emi, pN, pU) + (val.svc === 'mail' ? 3 : 0) ? ['La fecha de la denegatoria es el máximo sin moverlo por fin de semana o feriado.', 'The date in the denial is the maximum without moving it for a weekend or holiday.'] : [`La fecha de la denegatoria no cuadra con el máximo: son ${di(den, tope)} ${den < tope ? 'menos' : 'más'}.`, `The date in the denial does not match the maximum: it is ${di(den, tope)} ${den < tope ? 'less' : 'more'}.`]);
     }
-  } else h.push(['Escriba la fecha de emisión y cómo se notificó para comprobar las fechas con la regla.', 'Enter the issue date and how it was served to check the dates against the rule.']);
+  } else h.push([`Escriba la fecha de emisión y cómo se notificó para comprobar las fechas con el máximo de ${pEs}.`, `Enter the issue date and how it was served to check the dates against the ${pEn} maximum.`]);
   const filas = [...(emi !== null ? [[t('emi'), emi]] : []), [t('recibida'), rec], [t('limrfe'), imp], ...(den !== null ? [[t('usada'), den]] : []), ...(x ? [[t('regla'), tope]] : []), ...(neg !== null ? [[t('negq'), neg]] : [])].sort((a, b) => a[1] - b[1]);
   const mo = neg === null ? null : ['none', 'mail'].map(service => M.compute({ rule: 'uscis', start: neg, n: 30, unit: 'days', service, filing: 'paper', cierres: [...cierres] }));
   const mb = mo && [[t('m30'), mo[0].early ?? mo[0].deadline], [t('m33'), mo[1].early ?? mo[1].deadline]], venc = mb && hoy() > mb[1][1];
@@ -521,8 +569,10 @@ function abandono(p) {
 
 function calcula() {
   const { p, r, dir, svc } = modo(), R = $('res'), avisoF = !$('impF').hidden, imp = avisoF ? M.parse($('imp').value) : null;
+  const ageRaw = !$('ageF').hidden ? M.parse($('age').value) : null;
+  const ageCut = ageRaw !== null && M.ymd(ageRaw)[0] >= 2000 && M.ymd(ageRaw)[0] <= 2099 ? ageRaw : null;
   const impSi = imp !== null && M.ymd(imp)[0] >= 2000 && M.ymd(imp)[0] <= 2099;
-  const vacio = k => { if (impSi && ['vacio', 'falta'].includes(k)) return soloAviso(p, imp, k); copia = ''; R.innerHTML = `<p class="empty">${t(k)}</p>`; };
+  const vacio = k => { if (impSi && ['vacio', 'falta'].includes(k)) return soloAviso(p, imp, k, ageCut); copia = ''; R.innerHTML = `<p class="empty">${t(k)}</p>`; };
   if (p && p.a) return abandono(p);
   const start = M.parse($('fe').value);
   if (start === null) return vacio($('fe').validity.badInput ? 'mala' : 'vacio');
@@ -536,12 +586,15 @@ function calcula() {
   if (!p && n * { days: 1, weeks: 7, months: 31, years: 366 }[unit] > 36600) return vacio('larga');
   if (impSi && !impOk) { copia = ''; R.innerHTML = `<div class="comp dif" style="margin:0"><p>${t('impmala')}</p></div>`; return; }
   const x = M.compute({ rule: r, start, n, unit, direction: dir, service: svc ? val.svc : 'none', noService: !!(p && p.x), filing: impOk ? 'paper' : val.fil || 'online', state: $('stF').hidden ? null : val.st || null, roll: val.roll, cutoff: $('cut').checked && !$('cutF').hidden, cierres: [...cierres] });
-  const id = $('tr').value, c = impOk ? comprueba(x, imp, id) : null, fecha = x.safe ?? x.deadline, prud = [];
+  const id = $('tr').value, c = impOk ? comprueba(x, imp, id, svc ? val.svc : 'none') : null, fecha = x.safe ?? x.deadline, prud = [];
+  const ci = ageCut !== null ? evalCutoff(impOk ? imp : x.deadline, ageCut) : null;
   const av = [...(c ? x.warn.filter(w => ['dic24', 'hist'].includes(w.k) && (w.k !== 'dic24' || !c.menos)) : x.warn.filter(w => !avisoF || w.k !== 'uscisrec')).map(w => L(AV[w.k](w)))];
   if (avisoF) av.unshift(...['sinsumar', 'direccion'].map(k => L(AV[k]())));
   if (!c && x.early !== null) prud.push([t('prud'), F(x.early)]);
+  if (ci) prud.push(ci.box);
   let aut = p ? p.c : AUT[r] || '';
-  if (c && c.menos && id === 'uscis-rfe') aut += '; USCIS Policy Alert PA-2026-05, at 2 (Aug. 5, 2026)';
+  if (c && c.menos && id === 'uscis-rfe') aut += '; USCIS Policy Alert PA-2026-05 (Aug. 5, 2026)';
+  if (ci) aut += '; ' + ci.cite;
   if (id === 'eoir-bia-appeal' && start >= M.mk(2026, 12, 17)) {
     const diez = M.compute({ rule: 'eoir', start, n: 10, unit: 'days', cierres: [...cierres] });
     prud.push([L(['Fecha prudente (regla de 10 días)', 'Safer date (10-day rule)']), F(diez.early ?? diez.deadline)]);
@@ -549,12 +602,16 @@ function calcula() {
     aut += '; Amica Ctr. for Immigrant Rts. v. EOIR, No. 1:26-cv-00696 (D.D.C. Dec. 16, 2026) (Dkt. 69)';
   }
   if (p && p.o) av.unshift(L(p.o));
+  if (ci && ci.level === 'info') av.unshift(ci.msg);
   if (c && p.w) av.push(L(p.w));
   const ext = !c && x.alt !== null ? [[t('ext'), F(x.alt)]] : [];
   const bia = id === 'eoir-bia-appeal', rev = r === 'eoir' ? REV.eoir : REV.general, lim2 = bia ? 14 : 60;
   const viejo = r !== 'calendar' && r !== 'business' ? caduca(rev, lim2) : '';
   const lim = avisoF ? t('maximo') : r === 'uscis' || r === 'eoir' ? t('recibo') : t('limite'), pasos = x.steps.map(s => L(PASO[s.k](s)));
-  const alto = c ? (c.mas ? [c.fin[0]] : []) : [...(avisoF ? [L(['Busque la fecha límite en el aviso y escríbala arriba: esa es la que controla. Mientras tanto, esta página solo muestra el máximo que permite la regla.', 'Find the deadline in the notice and enter it above: that date controls. Until then, this page shows only the maximum the rule allows.'])] : []), ...(p && p.w ? [L(p.w)] : []), ...(p && p.g && p.r === 'pr' && $('gob').checked ? [L(['Si la entidad es una corporación pública, son 30 días, no 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.', 'If the entity is a public corporation, it is 30 days, not 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.'])] : [])];
+  const avisoMsg = id === 'uscis-rfe'
+    ? L(['Busque la fecha límite en el aviso y escríbala arriba: esa es la que controla. Las 12 semanas son solo el máximo reglamentario; USCIS puede fijar un plazo mucho menor (por ejemplo, 30 días o menos) por discreción del oficial (PA-2026-05), trámite acelerado o age-out próximo.', 'Find the deadline in the notice and enter it above: that date controls. Twelve weeks is only the regulatory maximum; USCIS may set a much shorter deadline (for example, 30 days or less) in its discretion (PA-2026-05), in expedited cases or when an age-out is approaching.'])
+    : L(['Busque la fecha límite en el aviso y escríbala arriba: esa es la que controla. Mientras tanto, esta página solo muestra el máximo que permite la regla.', 'Find the deadline in the notice and enter it above: that date controls. Until then, this page shows only the maximum the rule allows.']);
+  const alto = [...(ci && ci.level !== 'info' ? [ci.msg] : []), ...(c ? (c.mas ? [c.fin[0]] : []) : [...(avisoF ? [avisoMsg] : []), ...(p && p.w ? [L(p.w)] : []), ...(p && p.g && p.r === 'pr' && $('gob').checked ? [L(['Si la entidad es una corporación pública, son 30 días, no 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.', 'If the entity is a public corporation, it is 30 days, not 60. Administración de Terrenos v. Sucesión García Hermida, 2026 TSPR 82.'])] : [])])];
   const dos = x.safe !== null, bl = c ? c.bloques : dos ? [[t('prud'), x.safe], [t('max'), x.deadline]] : [[lim, fecha]];
   const conteo = c ? (c.mas ? cuenta(c.seg, hasta(c.seg)) : cuenta(imp, c.seg < imp ? hasta(imp) : '')) : cuenta(fecha, dos ? L(['Se cuenta hasta la fecha prudente.', 'Counted to the safer date.']) : '');
   R.innerHTML = (viejo ? `<p class="viejo">${viejo}</p>` : '') + alto.map(a => `<p class="alto">${esc(a)}</p>`).join('') + (!c && dos ? `<p class="lab" style="margin-bottom:10px">${lim}</p>` : '') + bloques(bl) + conteo + (c ? c.html : '') +
@@ -576,9 +633,9 @@ $('ferY').innerHTML = [2026, 2027, 2028].map(y => `<option>${y}</option>`).join(
 ['ferC', 'ferY'].forEach(k => $(k).addEventListener('change', lista));
 $('f').addEventListener('change', e => {
   const k = e.target.name; if (k) { val[k] = e.target.value; if (k === 'dir') { forma(); document.querySelector(`input[name=dir][value=${val.dir}]`).focus(); } else calcula(); return; }
-  if (['tr', 'regla'].includes(e.target.id)) { val.svc = val.fil = null; $('gob').checked = $('cut').checked = false; ['imp', 'rec', 'den', 'neg'].forEach(k => { $(k).value = ''; }); forma(); } else if (e.target.id === 'u') forma(); else calcula();
+  if (['tr', 'regla'].includes(e.target.id)) { val.svc = val.fil = null; val.rfep = '12w'; $('gob').checked = $('cut').checked = false; ['imp', 'rec', 'den', 'neg', 'age'].forEach(k => { $(k).value = ''; }); forma(); } else if (e.target.id === 'u') forma(); else calcula();
 });
-$('f').addEventListener('input', e => { if (e.target.id === 'imp') forma(); else if (['fe', 'n', 'rec', 'den', 'neg'].includes(e.target.id)) calcula(); });
+$('f').addEventListener('input', e => { if (e.target.id === 'imp') forma(); else if (['fe', 'n', 'rec', 'den', 'neg', 'age'].includes(e.target.id)) calcula(); });
 document.querySelectorAll('.lang button').forEach(b => b.addEventListener('click', () => { l = b.dataset.l; try { localStorage.setItem('lang', l); } catch {} pinta(); }));
 let s; try { s = localStorage.getItem('lang'); } catch {}
 l = ['es', 'en'].includes(s) ? s : (navigator.language || 'es').startsWith('en') ? 'en' : 'es';
